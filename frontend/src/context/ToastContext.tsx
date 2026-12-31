@@ -43,20 +43,28 @@ const VARIANT_STYLES: Record<
   { ring: string; icon: React.ReactNode }
 > = {
   success: {
-    ring: "border-emerald-200/90",
-    icon: <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" />,
+    ring: "border-emerald-200/90 dark:border-emerald-500/35",
+    icon: (
+      <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+    ),
   },
   error: {
-    ring: "border-rose-200/90",
-    icon: <XCircle className="h-5 w-5 shrink-0 text-rose-600" />,
+    ring: "border-rose-200/90 dark:border-rose-500/35",
+    icon: (
+      <XCircle className="h-5 w-5 shrink-0 text-rose-600 dark:text-rose-400" />
+    ),
   },
   warning: {
-    ring: "border-amber-200/90",
-    icon: <AlertTriangle className="h-5 w-5 shrink-0 text-amber-600" />,
+    ring: "border-amber-200/90 dark:border-amber-500/35",
+    icon: (
+      <AlertTriangle className="h-5 w-5 shrink-0 text-amber-600 dark:text-amber-400" />
+    ),
   },
   info: {
-    ring: "border-indigo-200/90",
-    icon: <Info className="h-5 w-5 shrink-0 text-indigo-600" />,
+    ring: "border-indigo-200/90 dark:border-indigo-500/35",
+    icon: (
+      <Info className="h-5 w-5 shrink-0 text-indigo-600 dark:text-indigo-400" />
+    ),
   },
 };
 
@@ -132,15 +140,15 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
                 exit={{ opacity: 0, x: 20, scale: 0.96 }}
                 transition={SPRING_SNAPPY}
                 role="status"
-                className={`glass-panel pointer-events-auto flex items-start gap-3 rounded-2xl p-3.5 text-slate-900 ${style.ring}`}
+                className={`glass-panel pointer-events-auto flex items-start gap-3 rounded-2xl p-3.5 text-slate-900 dark:text-slate-100 ${style.ring}`}
               >
                 <div className="mt-0.5">{style.icon}</div>
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm font-semibold text-slate-900">
+                  <p className="text-sm font-semibold text-slate-900 dark:text-white">
                     {item.title}
                   </p>
                   {item.description && (
-                    <p className="mt-0.5 text-xs leading-relaxed text-slate-600">
+                    <p className="mt-0.5 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
                       {item.description}
                     </p>
                   )}
@@ -149,7 +157,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
                   type="button"
                   onClick={() => dismiss(item.id)}
                   aria-label="Dismiss notification"
-                  className="rounded-lg p-1 text-slate-400 transition-colors hover:bg-slate-100/80 hover:text-slate-600"
+                  className="rounded-lg p-1 text-slate-400 transition-colors hover:bg-slate-100/80 hover:text-slate-600 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
                 >
                   <X className="h-4 w-4" />
                 </button>

@@ -9,14 +9,24 @@
     scroll-behavior: smooth;
   }
 
+  html.dark {
+    background-color: #070b19;
+    color: #f1f5f9;
+  }
+
   *:focus-visible {
     outline: 2px solid #4f46e5;
     outline-offset: 2px;
+  }
+
+  .dark *:focus-visible {
+    outline-color: #818cf8;
   }
 }
 
 /* ============================================================================
    Glassmorphism & Atmospheric Aurora Design System (60fps GPU-Optimized)
+   - Full Light & Dark Mode support via Tailwind class strategy (`html.dark`).
    - Static multi-stop radial-gradient aurora glows (zero animated blur-3xl cost).
    - backdrop-filter strictly capped at blur(12px) saturate(150%) on chrome &
      hero dark surfaces only — zero nested backdrop-filter layers.
@@ -35,6 +45,15 @@
       #f4f7ff;
   }
 
+  .dark .aurora-canvas {
+    background:
+      radial-gradient(64rem 38rem at 6% -6%, rgba(79, 70, 229, 0.24), rgba(79, 70, 229, 0.06) 38%, transparent 66%),
+      radial-gradient(54rem 36rem at 94% 4%, rgba(14, 165, 233, 0.18), rgba(56, 189, 248, 0.04) 40%, transparent 64%),
+      radial-gradient(48rem 34rem at 78% 96%, rgba(16, 185, 129, 0.12), transparent 62%),
+      radial-gradient(44rem 30rem at 12% 86%, rgba(139, 92, 246, 0.14), transparent 62%),
+      #070b19;
+  }
+
   /* Deep multi-stop static aurora hero (replaces animated blur-3xl orbs) */
   .aurora-hero {
     position: relative;
@@ -46,7 +65,7 @@
       linear-gradient(155deg, #0b1026 0%, #12183a 48%, #0f172a 100%);
   }
 
-  /* Light frosted panel for dense grids/tables/forms — zero backdrop-filter cost */
+  /* Frosted panel for dense grids/tables/forms — zero backdrop-filter cost */
   .glass-panel {
     background: rgba(255, 255, 255, 0.86);
     border: 1px solid rgba(255, 255, 255, 0.92);
@@ -55,6 +74,16 @@
       0 2px 6px -2px rgba(79, 70, 229, 0.06),
       inset 0 1px 0 rgba(255, 255, 255, 0.98),
       inset 0 -1px 0 rgba(15, 23, 42, 0.04);
+  }
+
+  .dark .glass-panel {
+    background: rgba(15, 23, 42, 0.78);
+    border: 1px solid rgba(255, 255, 255, 0.10);
+    box-shadow:
+      0 14px 36px -14px rgba(2, 6, 23, 0.74),
+      0 2px 8px -2px rgba(99, 102, 241, 0.14),
+      inset 0 1px 0 rgba(255, 255, 255, 0.09),
+      inset 0 -1px 0 rgba(2, 6, 23, 0.35);
   }
 
   /* Interactive frosted card — lifts smoothly using GPU-only transform, zero nested blur */
@@ -77,6 +106,21 @@
     border-color: rgba(99, 102, 241, 0.34);
   }
 
+  .dark .glass-card {
+    background: rgba(15, 23, 42, 0.78);
+    border: 1px solid rgba(255, 255, 255, 0.10);
+    box-shadow:
+      0 14px 32px -14px rgba(2, 6, 23, 0.72),
+      0 1px 3px rgba(2, 6, 23, 0.45),
+      inset 0 1px 0 rgba(255, 255, 255, 0.09),
+      inset 0 -1px 0 rgba(2, 6, 23, 0.35);
+  }
+
+  .dark .glass-card:hover {
+    background: rgba(20, 30, 54, 0.88);
+    border-color: rgba(129, 140, 248, 0.40);
+  }
+
   /* Frosted topbar & sidebar chrome (capped at 12px blur) */
   .glass-sidebar {
     background: rgba(255, 255, 255, 0.82);
@@ -84,6 +128,12 @@
     -webkit-backdrop-filter: blur(12px) saturate(150%);
     border-right: 1px solid rgba(226, 232, 240, 0.85);
     box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.8);
+  }
+
+  .dark .glass-sidebar {
+    background: rgba(10, 15, 32, 0.82);
+    border-right: 1px solid rgba(255, 255, 255, 0.10);
+    box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.06);
   }
 
   .glass-topbar {
@@ -96,6 +146,14 @@
       inset 0 -1px 0 rgba(255, 255, 255, 0.85);
   }
 
+  .dark .glass-topbar {
+    background: rgba(10, 15, 32, 0.78);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.10);
+    box-shadow:
+      0 6px 24px -10px rgba(2, 6, 23, 0.72),
+      inset 0 -1px 0 rgba(255, 255, 255, 0.06);
+  }
+
   /* Frosted modal surface (capped at 12px blur) */
   .glass-modal {
     background: rgba(255, 255, 255, 0.92);
@@ -106,6 +164,15 @@
       0 24px 64px -16px rgba(15, 23, 42, 0.28),
       0 8px 20px -8px rgba(79, 70, 229, 0.14),
       inset 0 1px 0 rgba(255, 255, 255, 0.98);
+  }
+
+  .dark .glass-modal {
+    background: rgba(15, 23, 42, 0.92);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    box-shadow:
+      0 28px 68px -16px rgba(2, 6, 23, 0.86),
+      0 8px 24px -8px rgba(99, 102, 241, 0.22),
+      inset 0 1px 0 rgba(255, 255, 255, 0.10);
   }
 
   /* Dark frosted glass for hero & auth showcase surfaces (capped at 12px blur) */
@@ -169,11 +236,22 @@
   }
 
   /* ==========================================================================
-     Cinematic Dark-Obsidian Homepage Effects (60fps GPU-Only)
+     Homepage Ambient Stage & Effects (Light Pearl-Indigo + Dark Obsidian)
      ========================================================================== */
 
-  /* Static deep obsidian-to-midnight ambient mesh (zero animated blur orbs) */
-  .home-obsidian {
+  /* Static ambient mesh — crisp pearl-indigo aurora in light mode, deep obsidian in dark mode */
+  .home-obsidian,
+  .home-stage {
+    background-color: #f4f7ff;
+    background-image:
+      radial-gradient(64rem 38rem at 50% -8%, rgba(99, 102, 241, 0.16), rgba(99, 102, 241, 0.04) 44%, transparent 72%),
+      radial-gradient(46rem 30rem at 86% 24%, rgba(14, 165, 233, 0.14), transparent 64%),
+      radial-gradient(42rem 28rem at 14% 32%, rgba(16, 185, 129, 0.10), transparent 62%),
+      radial-gradient(52rem 34rem at 50% 96%, rgba(99, 102, 241, 0.13), transparent 68%);
+  }
+
+  .dark .home-obsidian,
+  .dark .home-stage {
     background-color: #060918;
     background-image:
       radial-gradient(64rem 38rem at 50% -8%, rgba(79, 70, 229, 0.28), rgba(79, 70, 229, 0.06) 44%, transparent 72%),
@@ -182,11 +260,21 @@
       radial-gradient(52rem 34rem at 50% 96%, rgba(99, 102, 241, 0.18), transparent 68%);
   }
 
-  /* Floating dark-glass capsule navbar (capped at 12px blur, zero nested blur) */
+  /* Floating glass capsule navbar (capped at 12px blur, zero nested blur) */
   .capsule-nav {
-    background: rgba(9, 13, 30, 0.72);
+    background: rgba(255, 255, 255, 0.82);
     backdrop-filter: blur(12px) saturate(160%);
     -webkit-backdrop-filter: blur(12px) saturate(160%);
+    border: 1px solid rgba(203, 213, 225, 0.78);
+    box-shadow:
+      0 14px 36px -16px rgba(15, 23, 42, 0.16),
+      0 2px 10px -2px rgba(79, 70, 229, 0.10),
+      inset 0 1px 0 rgba(255, 255, 255, 0.96),
+      inset 0 -1px 0 rgba(15, 23, 42, 0.04);
+  }
+
+  .dark .capsule-nav {
+    background: rgba(9, 13, 34, 0.72);
     border: 1px solid rgba(255, 255, 255, 0.14);
     box-shadow:
       0 18px 44px -16px rgba(2, 6, 23, 0.82),
@@ -225,11 +313,11 @@
   .text-shimmer {
     background-image: linear-gradient(
       105deg,
-      #a5b4fc 0%,
-      #38bdf8 26%,
-      #6ee7b7 50%,
-      #818cf8 74%,
-      #a5b4fc 100%
+      #4f46e5 0%,
+      #0284c7 26%,
+      #059669 50%,
+      #4338ca 74%,
+      #4f46e5 100%
     );
     background-size: 220% auto;
     -webkit-background-clip: text;
@@ -238,11 +326,40 @@
     animation: text-shimmer-glide 7.5s linear infinite;
   }
 
-  /* Dark frosted card with cursor-tracked radial spotlight & crisp hairline rim */
+  .dark .text-shimmer {
+    background-image: linear-gradient(
+      105deg,
+      #a5b4fc 0%,
+      #38bdf8 26%,
+      #6ee7b7 50%,
+      #818cf8 74%,
+      #a5b4fc 100%
+    );
+  }
+
+  /* Frosted card with cursor-tracked radial spotlight & crisp hairline rim */
   .spotlight-card {
     position: relative;
     isolation: isolate;
     overflow: hidden;
+    background: linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.90) 0%,
+      rgba(248, 250, 252, 0.94) 100%
+    );
+    border: 1px solid rgba(203, 213, 225, 0.78);
+    box-shadow:
+      0 18px 44px -22px rgba(15, 23, 42, 0.16),
+      0 2px 6px -2px rgba(79, 70, 229, 0.06),
+      inset 0 1px 0 rgba(255, 255, 255, 0.98),
+      inset 0 -1px 0 rgba(15, 23, 42, 0.04);
+    transition:
+      transform 240ms cubic-bezier(0.16, 1, 0.3, 1),
+      border-color 220ms ease,
+      box-shadow 240ms ease;
+  }
+
+  .dark .spotlight-card {
     background: linear-gradient(
       180deg,
       rgba(15, 23, 42, 0.80) 0%,
@@ -253,10 +370,6 @@
       0 20px 50px -22px rgba(2, 6, 23, 0.88),
       inset 0 1px 0 rgba(255, 255, 255, 0.12),
       inset 0 -1px 0 rgba(255, 255, 255, 0.03);
-    transition:
-      transform 240ms cubic-bezier(0.16, 1, 0.3, 1),
-      border-color 220ms ease,
-      box-shadow 240ms ease;
   }
 
   .spotlight-card > * {
@@ -272,12 +385,21 @@
     opacity: 0;
     background: radial-gradient(
       420px circle at var(--mx, 50%) var(--my, 50%),
-      rgba(99, 102, 241, 0.22),
-      rgba(56, 189, 248, 0.10) 40%,
+      rgba(99, 102, 241, 0.12),
+      rgba(14, 165, 233, 0.06) 40%,
       transparent 72%
     );
     transition: opacity 220ms ease;
     z-index: 0;
+  }
+
+  .dark .spotlight-card::before {
+    background: radial-gradient(
+      420px circle at var(--mx, 50%) var(--my, 50%),
+      rgba(99, 102, 241, 0.22),
+      rgba(56, 189, 248, 0.10) 40%,
+      transparent 72%
+    );
   }
 
   .spotlight-card::after {
@@ -290,8 +412,8 @@
     opacity: 0;
     background: radial-gradient(
       280px circle at var(--mx, 50%) var(--my, 50%),
-      rgba(165, 180, 252, 0.68),
-      rgba(56, 189, 248, 0.34) 44%,
+      rgba(79, 70, 229, 0.50),
+      rgba(14, 165, 233, 0.26) 44%,
       transparent 72%
     );
     -webkit-mask:
@@ -306,9 +428,22 @@
     z-index: 2;
   }
 
+  .dark .spotlight-card::after {
+    background: radial-gradient(
+      280px circle at var(--mx, 50%) var(--my, 50%),
+      rgba(165, 180, 252, 0.68),
+      rgba(56, 189, 248, 0.34) 44%,
+      transparent 72%
+    );
+  }
+
   .spotlight-card:hover {
-    border-color: rgba(129, 140, 248, 0.38);
+    border-color: rgba(99, 102, 241, 0.36);
     transform: translate3d(0, -2px, 0);
+  }
+
+  .dark .spotlight-card:hover {
+    border-color: rgba(129, 140, 248, 0.38);
   }
 
   .spotlight-card:hover::before,
@@ -357,6 +492,18 @@
     position: relative;
     isolation: isolate;
     background:
+      radial-gradient(50rem 26rem at 50% 0%, rgba(99, 102, 241, 0.14), transparent 64%),
+      radial-gradient(36rem 22rem at 85% 100%, rgba(16, 185, 129, 0.10), transparent 64%),
+      radial-gradient(36rem 22rem at 15% 100%, rgba(14, 165, 233, 0.10), transparent 64%),
+      rgba(255, 255, 255, 0.88);
+    box-shadow:
+      0 26px 68px -24px rgba(15, 23, 42, 0.16),
+      0 0 0 1px rgba(203, 213, 225, 0.72),
+      inset 0 1px 0 rgba(255, 255, 255, 0.96);
+  }
+
+  .dark .portal-glow {
+    background:
       radial-gradient(50rem 26rem at 50% 0%, rgba(99, 102, 241, 0.24), transparent 64%),
       radial-gradient(36rem 22rem at 85% 100%, rgba(16, 185, 129, 0.16), transparent 64%),
       radial-gradient(36rem 22rem at 15% 100%, rgba(56, 189, 248, 0.16), transparent 64%),
@@ -375,11 +522,11 @@
     padding: 1.5px;
     background: conic-gradient(
       from var(--portal-angle, 0deg),
-      rgba(99, 102, 241, 0.78),
-      rgba(56, 189, 248, 0.68),
-      rgba(16, 185, 129, 0.60),
-      rgba(139, 92, 246, 0.44),
-      rgba(99, 102, 241, 0.78)
+      rgba(79, 70, 229, 0.56),
+      rgba(14, 165, 233, 0.48),
+      rgba(16, 185, 129, 0.44),
+      rgba(139, 92, 246, 0.34),
+      rgba(79, 70, 229, 0.56)
     );
     -webkit-mask:
       linear-gradient(#fff 0 0) content-box,
@@ -391,9 +538,326 @@
     mask-composite: exclude;
     pointer-events: none;
     z-index: 1;
-    opacity: 0.78;
+    opacity: 0.72;
     animation: portal-conic-spin 12s linear infinite;
   }
+
+  .dark .portal-glow::before {
+    background: conic-gradient(
+      from var(--portal-angle, 0deg),
+      rgba(99, 102, 241, 0.78),
+      rgba(56, 189, 248, 0.68),
+      rgba(16, 185, 129, 0.60),
+      rgba(139, 92, 246, 0.44),
+      rgba(99, 102, 241, 0.78)
+    );
+    opacity: 0.78;
+  }
+}
+
+/* ============================================================================
+   Dark Mode Readability Overrides for Light-Authored App Pages (.aurora-canvas)
+   Uses :where(.dark .aurora-canvas) so specificity stays equal to standard
+   Tailwind utilities — automatic high-contrast Dark Mode everywhere while
+   still allowing any explicit Tailwind `dark:*` utility to take precedence.
+   ============================================================================ */
+
+/* Slate text hierarchy */
+:where(.dark .aurora-canvas) .text-slate-900 {
+  color: #f1f5f9;
+}
+
+:where(.dark .aurora-canvas) .text-slate-800 {
+  color: #e2e8f0;
+}
+
+:where(.dark .aurora-canvas) .text-slate-700 {
+  color: #cbd5e1;
+}
+
+:where(.dark .aurora-canvas) .text-slate-600 {
+  color: #94a3b8;
+}
+
+:where(.dark .aurora-canvas) .text-slate-500 {
+  color: #94a3b8;
+}
+
+:where(.dark .aurora-canvas) .text-slate-400 {
+  color: #94a3b8;
+}
+
+/* Semantic accent text inside dark surfaces */
+:where(.dark .aurora-canvas) .text-indigo-800,
+:where(.dark .aurora-canvas) .text-indigo-700,
+:where(.dark .aurora-canvas) .text-indigo-600 {
+  color: #a5b4fc;
+}
+
+:where(.dark .aurora-canvas) .text-emerald-800,
+:where(.dark .aurora-canvas) .text-emerald-700,
+:where(.dark .aurora-canvas) .text-emerald-600 {
+  color: #6ee7b7;
+}
+
+:where(.dark .aurora-canvas) .text-amber-800,
+:where(.dark .aurora-canvas) .text-amber-700,
+:where(.dark .aurora-canvas) .text-amber-600 {
+  color: #fcd34d;
+}
+
+:where(.dark .aurora-canvas) .text-rose-800,
+:where(.dark .aurora-canvas) .text-rose-700,
+:where(.dark .aurora-canvas) .text-rose-600 {
+  color: #fda4af;
+}
+
+:where(.dark .aurora-canvas) .text-sky-800,
+:where(.dark .aurora-canvas) .text-sky-700,
+:where(.dark .aurora-canvas) .text-sky-600 {
+  color: #7dd3fc;
+}
+
+:where(.dark .aurora-canvas) .text-violet-700,
+:where(.dark .aurora-canvas) .text-violet-600 {
+  color: #c4b5fd;
+}
+
+:where(.dark .aurora-canvas) .text-teal-700,
+:where(.dark .aurora-canvas) .text-teal-600 {
+  color: #5eead4;
+}
+
+:where(.dark .aurora-canvas) .text-cyan-700,
+:where(.dark .aurora-canvas) .text-cyan-600 {
+  color: #67e8f9;
+}
+
+/* Light card, table, and button surfaces -> dark frosted indigo-slate */
+:where(.dark .aurora-canvas) .bg-white,
+:where(.dark .aurora-canvas) .bg-white\/95,
+:where(.dark .aurora-canvas) .bg-white\/90,
+:where(.dark .aurora-canvas) .bg-white\/85,
+:where(.dark .aurora-canvas) .bg-white\/80,
+:where(.dark .aurora-canvas) .bg-white\/75,
+:where(.dark .aurora-canvas) .bg-white\/70,
+:where(.dark .aurora-canvas) .bg-white\/65,
+:where(.dark .aurora-canvas) .bg-white\/60 {
+  background-color: rgba(15, 23, 42, 0.78);
+}
+
+:where(.dark .aurora-canvas) .bg-slate-50,
+:where(.dark .aurora-canvas) .bg-slate-50\/90,
+:where(.dark .aurora-canvas) .bg-slate-50\/80,
+:where(.dark .aurora-canvas) .bg-slate-50\/70,
+:where(.dark .aurora-canvas) .bg-slate-50\/60,
+:where(.dark .aurora-canvas) .bg-slate-50\/50 {
+  background-color: rgba(30, 41, 59, 0.65);
+}
+
+:where(.dark .aurora-canvas) .bg-slate-100,
+:where(.dark .aurora-canvas) .bg-slate-100\/80 {
+  background-color: rgba(30, 41, 59, 0.80);
+}
+
+:where(.dark .aurora-canvas) .bg-slate-200,
+:where(.dark .aurora-canvas) .bg-slate-200\/70 {
+  background-color: rgba(51, 65, 85, 0.72);
+}
+
+/* Tinted semantic badges, KPI icon chips, and status banners */
+:where(.dark .aurora-canvas) .bg-indigo-50,
+:where(.dark .aurora-canvas) .bg-indigo-50\/75,
+:where(.dark .aurora-canvas) .bg-indigo-50\/80,
+:where(.dark .aurora-canvas) .bg-indigo-50\/90,
+:where(.dark .aurora-canvas) .bg-indigo-100 {
+  background-color: rgba(99, 102, 241, 0.16);
+}
+
+:where(.dark .aurora-canvas) .bg-emerald-50,
+:where(.dark .aurora-canvas) .bg-emerald-50\/75,
+:where(.dark .aurora-canvas) .bg-emerald-50\/90,
+:where(.dark .aurora-canvas) .bg-emerald-100 {
+  background-color: rgba(16, 185, 129, 0.16);
+}
+
+:where(.dark .aurora-canvas) .bg-amber-50,
+:where(.dark .aurora-canvas) .bg-amber-50\/75,
+:where(.dark .aurora-canvas) .bg-amber-50\/90,
+:where(.dark .aurora-canvas) .bg-amber-100 {
+  background-color: rgba(245, 158, 11, 0.16);
+}
+
+:where(.dark .aurora-canvas) .bg-rose-50,
+:where(.dark .aurora-canvas) .bg-rose-50\/90,
+:where(.dark .aurora-canvas) .bg-rose-100 {
+  background-color: rgba(244, 63, 94, 0.16);
+}
+
+:where(.dark .aurora-canvas) .bg-sky-50,
+:where(.dark .aurora-canvas) .bg-sky-100 {
+  background-color: rgba(14, 165, 233, 0.16);
+}
+
+:where(.dark .aurora-canvas) .bg-violet-50,
+:where(.dark .aurora-canvas) .bg-violet-100 {
+  background-color: rgba(139, 92, 246, 0.16);
+}
+
+:where(.dark .aurora-canvas) .bg-teal-50,
+:where(.dark .aurora-canvas) .bg-teal-100 {
+  background-color: rgba(20, 184, 166, 0.16);
+}
+
+:where(.dark .aurora-canvas) .bg-cyan-50,
+:where(.dark .aurora-canvas) .bg-cyan-100 {
+  background-color: rgba(6, 182, 212, 0.16);
+}
+
+/* Borders & table dividers */
+:where(.dark .aurora-canvas) .border-slate-300,
+:where(.dark .aurora-canvas) .border-slate-200,
+:where(.dark .aurora-canvas) .border-slate-200\/90,
+:where(.dark .aurora-canvas) .border-slate-200\/80,
+:where(.dark .aurora-canvas) .border-slate-200\/70,
+:where(.dark .aurora-canvas) .border-slate-100,
+:where(.dark .aurora-canvas) .border-white\/80 {
+  border-color: rgba(148, 163, 184, 0.20);
+}
+
+:where(.dark .aurora-canvas) .border-indigo-200,
+:where(.dark .aurora-canvas) .border-indigo-200\/90,
+:where(.dark .aurora-canvas) .border-indigo-200\/75 {
+  border-color: rgba(129, 140, 248, 0.32);
+}
+
+:where(.dark .aurora-canvas) .border-emerald-200,
+:where(.dark .aurora-canvas) .border-emerald-200\/90 {
+  border-color: rgba(52, 211, 153, 0.32);
+}
+
+:where(.dark .aurora-canvas) .border-amber-200,
+:where(.dark .aurora-canvas) .border-amber-200\/90 {
+  border-color: rgba(251, 191, 36, 0.32);
+}
+
+:where(.dark .aurora-canvas) .border-rose-200,
+:where(.dark .aurora-canvas) .border-rose-300 {
+  border-color: rgba(251, 113, 133, 0.38);
+}
+
+:where(.dark .aurora-canvas) .border-sky-200 {
+  border-color: rgba(56, 189, 248, 0.32);
+}
+
+:where(.dark .aurora-canvas) .divide-slate-100 > :not([hidden]) ~ :not([hidden]),
+:where(.dark .aurora-canvas) .divide-slate-200 > :not([hidden]) ~ :not([hidden]) {
+  border-color: rgba(148, 163, 184, 0.14);
+}
+
+/* Ring colors for badges and KPI icon containers */
+:where(.dark .aurora-canvas) .ring-indigo-200,
+:where(.dark .aurora-canvas) .ring-indigo-100 {
+  --tw-ring-color: rgba(129, 140, 248, 0.32);
+}
+
+:where(.dark .aurora-canvas) .ring-emerald-200,
+:where(.dark .aurora-canvas) .ring-emerald-100 {
+  --tw-ring-color: rgba(52, 211, 153, 0.32);
+}
+
+:where(.dark .aurora-canvas) .ring-amber-200,
+:where(.dark .aurora-canvas) .ring-amber-100 {
+  --tw-ring-color: rgba(251, 191, 36, 0.32);
+}
+
+:where(.dark .aurora-canvas) .ring-rose-200,
+:where(.dark .aurora-canvas) .ring-rose-100 {
+  --tw-ring-color: rgba(251, 113, 133, 0.34);
+}
+
+:where(.dark .aurora-canvas) .ring-sky-200,
+:where(.dark .aurora-canvas) .ring-sky-100 {
+  --tw-ring-color: rgba(56, 189, 248, 0.32);
+}
+
+:where(.dark .aurora-canvas) .ring-violet-200,
+:where(.dark .aurora-canvas) .ring-violet-100 {
+  --tw-ring-color: rgba(167, 139, 250, 0.32);
+}
+
+:where(.dark .aurora-canvas) .ring-teal-200,
+:where(.dark .aurora-canvas) .ring-teal-100 {
+  --tw-ring-color: rgba(45, 212, 191, 0.32);
+}
+
+:where(.dark .aurora-canvas) .ring-cyan-200,
+:where(.dark .aurora-canvas) .ring-cyan-100 {
+  --tw-ring-color: rgba(34, 211, 238, 0.32);
+}
+
+:where(.dark .aurora-canvas) .ring-slate-200,
+:where(.dark .aurora-canvas) .ring-slate-100 {
+  --tw-ring-color: rgba(148, 163, 184, 0.24);
+}
+
+/* Hover transitions inside dark app pages */
+:where(.dark .aurora-canvas) .hover\:bg-slate-50:hover,
+:where(.dark .aurora-canvas) .hover\:bg-slate-100:hover,
+:where(.dark .aurora-canvas) .hover\:bg-slate-100\/80:hover,
+:where(.dark .aurora-canvas) .hover\:bg-white:hover,
+:where(.dark .aurora-canvas) .hover\:bg-white\/60:hover,
+:where(.dark .aurora-canvas) .hover\:bg-white\/70:hover {
+  background-color: rgba(30, 41, 59, 0.85);
+}
+
+:where(.dark .aurora-canvas) .hover\:bg-indigo-50:hover,
+:where(.dark .aurora-canvas) .hover\:bg-indigo-100\/85:hover {
+  background-color: rgba(99, 102, 241, 0.26);
+}
+
+:where(.dark .aurora-canvas) .hover\:bg-amber-100\/85:hover {
+  background-color: rgba(245, 158, 11, 0.26);
+}
+
+:where(.dark .aurora-canvas) .hover\:bg-emerald-100\/85:hover {
+  background-color: rgba(16, 185, 129, 0.26);
+}
+
+:where(.dark .aurora-canvas) .hover\:bg-rose-50:hover {
+  background-color: rgba(244, 63, 94, 0.22);
+}
+
+:where(.dark .aurora-canvas) .hover\:text-slate-900:hover,
+:where(.dark .aurora-canvas) .hover\:text-slate-700:hover,
+:where(.dark .aurora-canvas) .hover\:text-slate-600:hover {
+  color: #f8fafc;
+}
+
+:where(.dark .aurora-canvas) .hover\:text-indigo-700:hover,
+:where(.dark .aurora-canvas) .hover\:text-indigo-600:hover {
+  color: #c7d2fe;
+}
+
+/* Form controls inside dark app pages (zero-specificity base so error/dark classes win) */
+:where(.dark .aurora-canvas) :where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea) {
+  background-color: rgba(15, 23, 42, 0.88);
+  border-color: rgba(148, 163, 184, 0.26);
+  color: #f1f5f9;
+}
+
+:where(.dark .aurora-canvas) :where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), textarea)::placeholder {
+  color: #64748b;
+}
+
+:where(.dark .aurora-canvas) :where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea):focus {
+  background-color: rgba(15, 23, 42, 0.98);
+  border-color: rgba(129, 140, 248, 0.65);
+}
+
+:where(.dark .aurora-canvas) select option {
+  background-color: #0f172a;
+  color: #f1f5f9;
 }
 
 @property --portal-angle {
@@ -478,14 +942,20 @@
   .glass-card,
   .glass-sidebar,
   .glass-topbar,
-  .glass-modal {
+  .glass-modal,
+  .capsule-nav {
     background: rgba(255, 255, 255, 0.96);
   }
 
+  .dark .glass-panel,
+  .dark .glass-card,
+  .dark .glass-sidebar,
+  .dark .glass-topbar,
+  .dark .glass-modal,
+  .dark .capsule-nav,
   .glass-dark,
-  .glass-dark-strong,
-  .capsule-nav {
-    background: rgba(15, 23, 42, 0.95);
+  .glass-dark-strong {
+    background: rgba(15, 23, 42, 0.96);
   }
 }
 
@@ -495,18 +965,26 @@
   .glass-card,
   .glass-sidebar,
   .glass-topbar,
-  .glass-modal {
+  .glass-modal,
+  .capsule-nav,
+  .spotlight-card,
+  .portal-glow {
     background: #ffffff;
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
     border-color: #cbd5e1;
   }
 
+  .dark .glass-panel,
+  .dark .glass-card,
+  .dark .glass-sidebar,
+  .dark .glass-topbar,
+  .dark .glass-modal,
+  .dark .capsule-nav,
+  .dark .spotlight-card,
+  .dark .portal-glow,
   .glass-dark,
-  .glass-dark-strong,
-  .capsule-nav,
-  .spotlight-card,
-  .portal-glow {
+  .glass-dark-strong {
     background: #0f172a;
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
@@ -589,4 +1067,12 @@
 
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(100, 116, 139, 0.75);
+}
+
+.dark ::-webkit-scrollbar-thumb {
+  background: rgba(100, 116, 139, 0.45);
+}
+
+.dark ::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.65);
 }

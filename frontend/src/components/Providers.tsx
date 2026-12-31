@@ -3,6 +3,7 @@
 import React from "react";
 import { LazyMotion, MotionConfig } from "motion/react";
 import { AuthProvider } from "@/context/AuthContext";
+import { ThemeProvider } from "@/context/ThemeContext";
 import { ToastProvider } from "@/context/ToastContext";
 
 const loadMotionFeatures = () =>
@@ -10,12 +11,14 @@ const loadMotionFeatures = () =>
 
 export function Providers({ children }: { children: React.ReactNode }) {
   return (
-    <LazyMotion features={loadMotionFeatures} strict>
-      <MotionConfig reducedMotion="user">
-        <ToastProvider>
-          <AuthProvider>{children}</AuthProvider>
-        </ToastProvider>
-      </MotionConfig>
-    </LazyMotion>
+    <ThemeProvider>
+      <LazyMotion features={loadMotionFeatures} strict>
+        <MotionConfig reducedMotion="user">
+          <ToastProvider>
+            <AuthProvider>{children}</AuthProvider>
+          </ToastProvider>
+        </MotionConfig>
+      </LazyMotion>
+    </ThemeProvider>
   );
 }
