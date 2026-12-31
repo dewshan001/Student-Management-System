@@ -3,11 +3,9 @@
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { m } from "motion/react";
 import {
   AlertCircle,
   AlertTriangle,
-  ArrowRight,
   BookOpen,
   Check,
   CheckCircle2,
@@ -35,45 +33,31 @@ import type { UserRole } from "@/types/api";
 
 type RegisterField = "fullName" | "email" | "password" | "confirmPassword";
 
-interface CampusRoleOption {
+interface AccountRoleOption {
   value: UserRole;
   title: string;
   description: string;
   icon: React.ComponentType<{ className?: string }>;
-  iconClass: string;
-  activeBorderClass: string;
 }
 
-const CAMPUS_ROLE_OPTIONS: CampusRoleOption[] = [
+const ACCOUNT_ROLE_OPTIONS: AccountRoleOption[] = [
   {
     value: "STUDENT",
     title: "Student",
-    description: "Enroll in courses, pay tuition, and track GPA & receipts.",
+    description: "Enroll in courses and track your credits, grades, and GPA.",
     icon: GraduationCap,
-    iconClass:
-      "bg-emerald-600/15 text-emerald-700 dark:bg-emerald-400/20 dark:text-emerald-300",
-    activeBorderClass:
-      "border-emerald-500/80 bg-emerald-50/75 dark:border-emerald-400/70 dark:bg-emerald-500/15",
   },
   {
     value: "INSTRUCTOR",
-    title: "Faculty",
-    description: "Review assigned course rosters and publish student grades.",
+    title: "Instructor",
+    description: "View students in your assigned courses and manage grades.",
     icon: BookOpen,
-    iconClass:
-      "bg-amber-600/15 text-amber-700 dark:bg-amber-400/20 dark:text-amber-300",
-    activeBorderClass:
-      "border-amber-500/80 bg-amber-50/75 dark:border-amber-400/70 dark:bg-amber-500/15",
   },
   {
     value: "ADMIN",
-    title: "Registrar / Admin",
-    description: "Manage courses, tuition ledger, and campus user directory.",
+    title: "Administrator",
+    description: "Manage students, courses, enrollments, and user roles.",
     icon: ShieldCheck,
-    iconClass:
-      "bg-indigo-600/15 text-indigo-700 dark:bg-indigo-400/20 dark:text-indigo-300",
-    activeBorderClass:
-      "border-indigo-500/80 bg-indigo-50/75 dark:border-indigo-400/70 dark:bg-indigo-500/15",
   },
 ];
 
@@ -101,6 +85,7 @@ export default function RegisterPage() {
   const emailRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
   const confirmPasswordRef = useRef<HTMLInputElement>(null);
+  const roleButtonRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
@@ -188,6 +173,24 @@ export default function RegisterPage() {
     }
   };
 
+  const handleRoleKeyDown = (
+    e: React.KeyboardEvent<HTMLButtonElement>,
+    index: number
+  ) => {
+    if (e.key === "ArrowDown" || e.key === "ArrowRight") {
+      e.preventDefault();
+      const nextIndex = (index + 1) % ACCOUNT_ROLE_OPTIONS.length;
+      setRole(ACCOUNT_ROLE_OPTIONS[nextIndex].value);
+      roleButtonRefs.current[nextIndex]?.focus();
+    } else if (e.key === "ArrowUp" || e.key === "ArrowLeft") {
+      e.preventDefault();
+      const prevIndex =
+        (index - 1 + ACCOUNT_ROLE_OPTIONS.length) % ACCOUNT_ROLE_OPTIONS.length;
+      setRole(ACCOUNT_ROLE_OPTIONS[prevIndex].value);
+      roleButtonRefs.current[prevIndex]?.focus();
+    }
+  };
+
   const focusFirstInvalid = (
     errors: Partial<Record<RegisterField, string>>
   ) => {
@@ -201,8 +204,7 @@ export default function RegisterPage() {
             ? confirmPasswordRef.current
             : null;
     if (target) {
-      target.scrollIntoView({ behavior: "smooth", block: "center" });
-      target.focus({ preventScroll: true });
+      target.focus();
     }
   };
 
@@ -237,10 +239,7 @@ export default function RegisterPage() {
         password,
         role,
       });
-      toast.success(
-        "Campus account created",
-        `Welcome to ScholarOS, ${res.user.fullName}!`
-      );
+      toast.success("Account created", `Welcome, ${res.user.fullName}!`);
       router.replace("/dashboard");
     } catch (err) {
       const extracted = extractApiError(err);
@@ -285,52 +284,170 @@ export default function RegisterPage() {
     confirmPassword.length > 0 &&
     validateConfirmPassword(password, confirmPassword) === null;
 
-  const passwordChecklist = [
-    { key: "minLength", label: "8+ characters", met: passwordStrength.checks.minLength },
-    { key: "hasUpper", label: "Uppercase letter", met: passwordStrength.checks.hasUpper },
-    { key: "hasLower", label: "Lowercase letter", met: passwordStrength.checks.hasLower },
-    { key: "hasNumber", label: "Number", met: passwordStrength.checks.hasNumber },
-    { key: "hasSpecial", label: "Special symbol", met: passwordStrength.checks.hasSpecial },
+  const passwordRules = [
+    {
+      key: "minLength",
+      label: "8+ chars",
+      met: passwordStrength.checks.minLength,
+    },
+    {
+      key: "hasUpper",
+      label: "Uppercase",
+      met: passwordStrength.checks.hasUpper,
+    },
+    {
+      key: "hasLower",
+      label: "Lowercase",
+      met: passwordStrength.checks.hasLower,
+    },
+    {
+      key: "hasNumber",
+      label: "Number",
+      met: passwordStrength.checks.hasNumber,
+    },
+    {
+      key: "hasSpecial",
+      label: "Symbol",
+      met: passwordStrength.checks.hasSpecial,
+    },
   ];
 
   const activeSegmentColor =
     passwordStrength.score > 0
       ? STRENGTH_SEGMENT_COLORS[passwordStrength.score as 1 | 2 | 3 | 4]
-      : "bg-slate-200 dark:bg-slate-800";
+      : "bg-slate-200 dark:bg-slate-700";
+
+  const selectedRoleOption =
+    ACCOUNT_ROLE_OPTIONS.find((opt) => opt.value === role) ??
+    ACCOUNT_ROLE_OPTIONS[0];
+
+  const showcase = (
+    <div>
+      <p className="text-xs font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+        New Account Registration
+      </p>
+
+      <h1 className="mt-2.5 font-display text-2xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-3xl">
+        Create your campus account
+      </h1>
+
+      <p className="mt-3 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
+        Choose your account role to set up the appropriate portal access.
+      </p>
+
+      {/* Account Role Selector */}
+      <div className="mt-7">
+        <span
+          id="reg-role-label"
+          className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
+        >
+          Account Role
+        </span>
+
+        <div
+          role="radiogroup"
+          aria-labelledby="reg-role-label"
+          className="mt-2.5 space-y-2.5"
+        >
+          {ACCOUNT_ROLE_OPTIONS.map((option, index) => {
+            const Icon = option.icon;
+            const selected = role === option.value;
+
+            return (
+              <button
+                key={option.value}
+                ref={(el) => {
+                  roleButtonRefs.current[index] = el;
+                }}
+                type="button"
+                role="radio"
+                aria-checked={selected}
+                tabIndex={selected ? 0 : -1}
+                onClick={() => setRole(option.value)}
+                onKeyDown={(e) => handleRoleKeyDown(e, index)}
+                className={`flex w-full items-start gap-3 rounded-lg border px-3.5 py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
+                  selected
+                    ? "border-indigo-600 bg-indigo-50/70 ring-1 ring-indigo-600/20 dark:border-indigo-400 dark:bg-indigo-500/10"
+                    : "border-slate-200 bg-white hover:border-indigo-300 hover:bg-indigo-50/30 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-indigo-500/40"
+                }`}
+              >
+                <span
+                  className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-md ${
+                    selected
+                      ? "bg-indigo-600 text-white dark:bg-indigo-500"
+                      : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"
+                  }`}
+                >
+                  <Icon className="h-4 w-4" aria-hidden="true" />
+                </span>
+
+                <div className="min-w-0 flex-1">
+                  <div className="text-sm font-semibold text-slate-900 dark:text-white">
+                    {option.title}
+                  </div>
+                  <p className="mt-0.5 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
+                    {option.description}
+                  </p>
+                </div>
+
+                <span
+                  aria-hidden="true"
+                  className={`mt-1 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border transition-colors ${
+                    selected
+                      ? "border-indigo-600 bg-indigo-600 text-white dark:border-indigo-400 dark:bg-indigo-500"
+                      : "border-slate-300 bg-white dark:border-slate-600 dark:bg-slate-800"
+                  }`}
+                >
+                  {selected && (
+                    <span className="h-1.5 w-1.5 rounded-full bg-white" />
+                  )}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
 
   return (
-    <AuthStageLayout
-      mode="register"
-      eyebrow="University Portal Registration"
-      title="Create your"
-      accentTitle="Campus Account"
-      subtitle="Join ScholarOS to enroll in courses, manage class rosters, or oversee academic records."
-      maxWidthClass="max-w-xl"
-    >
-      <div className="space-y-6">
+    <AuthStageLayout mode="register" showcase={showcase}>
+      <div className="mx-auto w-full max-w-[540px]">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-display text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+            Account details
+          </h2>
+          <span className="inline-flex items-center rounded-md border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-xs font-medium text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/10 dark:text-indigo-300">
+            Selected role: {selectedRoleOption.title}
+          </span>
+        </div>
+
         {formError && (
           <div
             role="alert"
             aria-live="assertive"
-            className="flex items-start gap-2.5 rounded-2xl border border-rose-300/90 bg-rose-50/95 px-4 py-3 text-sm font-medium text-rose-800 shadow-sm dark:border-rose-500/40 dark:bg-rose-500/15 dark:text-rose-200"
+            className="mt-5 flex items-start gap-2.5 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-800 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-200"
           >
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" />
+            <AlertCircle
+              className="mt-0.5 h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400"
+              aria-hidden="true"
+            />
             <span>{formError}</span>
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-5" noValidate>
-          {/* Full Name & Email */}
+        <form onSubmit={handleSubmit} className="mt-6 space-y-4" noValidate>
+          {/* Row 1: Full Name & Email Address */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label
                 htmlFor="reg-fullName"
-                className="block text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-200"
+                className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
               >
                 Full Name <span className="text-rose-500">*</span>
               </label>
               <div className="relative mt-1.5">
-                <span className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400 dark:text-slate-500">
+                <span className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400 dark:text-slate-500">
                   <User className="h-4 w-4" aria-hidden="true" />
                 </span>
                 <input
@@ -347,17 +464,17 @@ export default function RegisterPage() {
                   aria-describedby={
                     fieldErrors.fullName ? "reg-fullName-error" : undefined
                   }
-                  className={`block w-full rounded-xl border bg-white/95 py-2.5 pl-10 pr-10 text-sm text-slate-900 placeholder:text-slate-400 shadow-sm transition-colors focus:bg-white focus:outline-none focus:ring-2 dark:bg-slate-900/85 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:bg-slate-900 ${
+                  className={`block w-full rounded-lg border bg-white py-2.5 pl-9 pr-9 text-sm text-slate-900 placeholder:text-slate-400 transition-colors focus:outline-none focus:ring-2 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500 ${
                     fieldErrors.fullName
-                      ? "border-rose-400 focus:border-rose-500 focus:ring-rose-200 dark:border-rose-500/70 dark:focus:border-rose-400 dark:focus:ring-rose-500/25"
+                      ? "border-rose-400 focus:border-rose-500 focus:ring-rose-500/20 dark:border-rose-500/70 dark:focus:border-rose-400"
                       : isFullNameValid
-                        ? "border-emerald-400/90 focus:border-emerald-500 focus:ring-emerald-100 dark:border-emerald-500/50 dark:focus:border-emerald-400 dark:focus:ring-emerald-500/20"
-                        : "border-slate-300/90 focus:border-indigo-500 focus:ring-indigo-100 dark:border-slate-700/80 dark:focus:border-indigo-400 dark:focus:ring-indigo-500/25"
+                        ? "border-emerald-500/80 focus:border-emerald-500 focus:ring-emerald-500/20 dark:border-emerald-500/60"
+                        : "border-slate-300 focus:border-indigo-500 focus:ring-indigo-500/20 dark:border-slate-700 dark:focus:border-indigo-400"
                   }`}
                 />
                 {isFullNameValid && (
                   <span
-                    className="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3.5 text-emerald-600 dark:text-emerald-400"
+                    className="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3 text-emerald-600 dark:text-emerald-400"
                     aria-hidden="true"
                   >
                     <CheckCircle2 className="h-4 w-4" />
@@ -368,9 +485,12 @@ export default function RegisterPage() {
                 <p
                   id="reg-fullName-error"
                   role="alert"
-                  className="mt-1.5 flex items-center gap-1.5 text-xs font-medium text-rose-600 dark:text-rose-400"
+                  className="mt-1.5 flex items-start gap-1.5 text-xs font-medium text-rose-600 dark:text-rose-400"
                 >
-                  <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                  <AlertCircle
+                    className="mt-0.5 h-3.5 w-3.5 shrink-0"
+                    aria-hidden="true"
+                  />
                   <span>{fieldErrors.fullName}</span>
                 </p>
               )}
@@ -379,12 +499,12 @@ export default function RegisterPage() {
             <div>
               <label
                 htmlFor="reg-email"
-                className="block text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-200"
+                className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
               >
-                University Email <span className="text-rose-500">*</span>
+                Email Address <span className="text-rose-500">*</span>
               </label>
               <div className="relative mt-1.5">
-                <span className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400 dark:text-slate-500">
+                <span className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400 dark:text-slate-500">
                   <Mail className="h-4 w-4" aria-hidden="true" />
                 </span>
                 <input
@@ -394,24 +514,24 @@ export default function RegisterPage() {
                   type="email"
                   maxLength={160}
                   autoComplete="email"
-                  placeholder="amal@university.edu"
+                  placeholder="amal@sms.edu"
                   value={email}
                   onChange={(e) => handleEmailChange(e.target.value)}
                   aria-invalid={Boolean(fieldErrors.email)}
                   aria-describedby={
                     fieldErrors.email ? "reg-email-error" : undefined
                   }
-                  className={`block w-full rounded-xl border bg-white/95 py-2.5 pl-10 pr-10 text-sm text-slate-900 placeholder:text-slate-400 shadow-sm transition-colors focus:bg-white focus:outline-none focus:ring-2 dark:bg-slate-900/85 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:bg-slate-900 ${
+                  className={`block w-full rounded-lg border bg-white py-2.5 pl-9 pr-9 text-sm text-slate-900 placeholder:text-slate-400 transition-colors focus:outline-none focus:ring-2 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500 ${
                     fieldErrors.email
-                      ? "border-rose-400 focus:border-rose-500 focus:ring-rose-200 dark:border-rose-500/70 dark:focus:border-rose-400 dark:focus:ring-rose-500/25"
+                      ? "border-rose-400 focus:border-rose-500 focus:ring-rose-500/20 dark:border-rose-500/70 dark:focus:border-rose-400"
                       : isEmailValid
-                        ? "border-emerald-400/90 focus:border-emerald-500 focus:ring-emerald-100 dark:border-emerald-500/50 dark:focus:border-emerald-400 dark:focus:ring-emerald-500/20"
-                        : "border-slate-300/90 focus:border-indigo-500 focus:ring-indigo-100 dark:border-slate-700/80 dark:focus:border-indigo-400 dark:focus:ring-indigo-500/25"
+                        ? "border-emerald-500/80 focus:border-emerald-500 focus:ring-emerald-500/20 dark:border-emerald-500/60"
+                        : "border-slate-300 focus:border-indigo-500 focus:ring-indigo-500/20 dark:border-slate-700 dark:focus:border-indigo-400"
                   }`}
                 />
                 {isEmailValid && (
                   <span
-                    className="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3.5 text-emerald-600 dark:text-emerald-400"
+                    className="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3 text-emerald-600 dark:text-emerald-400"
                     aria-hidden="true"
                   >
                     <CheckCircle2 className="h-4 w-4" />
@@ -422,368 +542,313 @@ export default function RegisterPage() {
                 <p
                   id="reg-email-error"
                   role="alert"
-                  className="mt-1.5 flex items-center gap-1.5 text-xs font-medium text-rose-600 dark:text-rose-400"
+                  className="mt-1.5 flex items-start gap-1.5 text-xs font-medium text-rose-600 dark:text-rose-400"
                 >
-                  <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                  <AlertCircle
+                    className="mt-0.5 h-3.5 w-3.5 shrink-0"
+                    aria-hidden="true"
+                  />
                   <span>{fieldErrors.email}</span>
                 </p>
               )}
             </div>
           </div>
 
-          {/* Password & Confirm Password */}
-          <div className="space-y-3">
-            {capsLockOn && (
-              <div
-                role="status"
-                aria-live="polite"
-                className="inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800 dark:border-amber-400/40 dark:bg-amber-500/15 dark:text-amber-300"
-              >
-                <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-                Caps Lock is on
-              </div>
-            )}
-
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div>
+          {/* Row 2: Password & Confirm Password */}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <div className="flex items-center justify-between gap-2">
                 <label
                   htmlFor="reg-password"
-                  className="block text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-200"
+                  className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
                 >
                   Password <span className="text-rose-500">*</span>
                 </label>
-                <div className="relative mt-1.5">
-                  <span className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400 dark:text-slate-500">
-                    <Lock className="h-4 w-4" aria-hidden="true" />
-                  </span>
-                  <input
-                    ref={passwordRef}
-                    id="reg-password"
-                    name="password"
-                    type={showPassword ? "text" : "password"}
-                    maxLength={100}
-                    autoComplete="new-password"
-                    placeholder="Create a strong password"
-                    value={password}
-                    onChange={(e) => handlePasswordChange(e.target.value)}
-                    onBlur={handlePasswordBlur}
-                    onKeyDown={handlePasswordKeyEvent}
-                    onKeyUp={handlePasswordKeyEvent}
-                    aria-invalid={Boolean(fieldErrors.password)}
-                    aria-describedby={
-                      fieldErrors.password
-                        ? "reg-password-error reg-password-requirements"
-                        : "reg-password-requirements"
-                    }
-                    className={`block w-full rounded-xl border bg-white/95 py-2.5 pl-10 pr-11 text-sm text-slate-900 placeholder:text-slate-400 shadow-sm transition-colors focus:bg-white focus:outline-none focus:ring-2 dark:bg-slate-900/85 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:bg-slate-900 ${
-                      fieldErrors.password
-                        ? "border-rose-400 focus:border-rose-500 focus:ring-rose-200 dark:border-rose-500/70 dark:focus:border-rose-400 dark:focus:ring-rose-500/25"
-                        : passwordStrength.score === 4 && hasSubmitted
-                          ? "border-emerald-400/90 focus:border-emerald-500 focus:ring-emerald-100 dark:border-emerald-500/50 dark:focus:border-emerald-400 dark:focus:ring-emerald-500/20"
-                          : "border-slate-300/90 focus:border-indigo-500 focus:ring-indigo-100 dark:border-slate-700/80 dark:focus:border-indigo-400 dark:focus:ring-indigo-500/25"
-                    }`}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword((prev) => !prev)}
-                    aria-label={
-                      showPassword ? "Hide password" : "Show password"
-                    }
-                    aria-pressed={showPassword}
-                    className="absolute inset-y-0 right-0 flex items-center rounded-r-xl px-3.5 text-slate-500 transition-colors hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-100"
+                {capsLockOn && (
+                  <span
+                    role="status"
+                    aria-live="polite"
+                    className="inline-flex items-center gap-1 rounded-md border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] font-medium text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300"
                   >
-                    {showPassword ? (
-                      <EyeOff className="h-4 w-4" />
-                    ) : (
-                      <Eye className="h-4 w-4" />
-                    )}
-                  </button>
-                </div>
-                {fieldErrors.password && (
-                  <p
-                    id="reg-password-error"
-                    role="alert"
-                    className="mt-1.5 flex items-start gap-1.5 text-xs font-medium text-rose-600 dark:text-rose-400"
-                  >
-                    <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                    <span>{fieldErrors.password}</span>
-                  </p>
-                )}
-              </div>
-
-              <div>
-                <label
-                  htmlFor="reg-confirm"
-                  className="block text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-200"
-                >
-                  Confirm Password <span className="text-rose-500">*</span>
-                </label>
-                <div className="relative mt-1.5">
-                  <span className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400 dark:text-slate-500">
-                    <Lock className="h-4 w-4" aria-hidden="true" />
-                  </span>
-                  <input
-                    ref={confirmPasswordRef}
-                    id="reg-confirm"
-                    name="confirmPassword"
-                    type={showConfirm ? "text" : "password"}
-                    maxLength={100}
-                    autoComplete="new-password"
-                    placeholder="Re-enter password"
-                    value={confirmPassword}
-                    onChange={(e) =>
-                      handleConfirmPasswordChange(e.target.value)
-                    }
-                    onBlur={handlePasswordBlur}
-                    onKeyDown={handlePasswordKeyEvent}
-                    onKeyUp={handlePasswordKeyEvent}
-                    aria-invalid={Boolean(fieldErrors.confirmPassword)}
-                    aria-describedby={
-                      fieldErrors.confirmPassword
-                        ? "reg-confirm-error"
-                        : undefined
-                    }
-                    className={`block w-full rounded-xl border bg-white/95 py-2.5 pl-10 text-sm text-slate-900 placeholder:text-slate-400 shadow-sm transition-colors focus:bg-white focus:outline-none focus:ring-2 dark:bg-slate-900/85 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:bg-slate-900 ${
-                      isConfirmValid ? "pr-16" : "pr-11"
-                    } ${
-                      fieldErrors.confirmPassword
-                        ? "border-rose-400 focus:border-rose-500 focus:ring-rose-200 dark:border-rose-500/70 dark:focus:border-rose-400 dark:focus:ring-rose-500/25"
-                        : isConfirmValid
-                          ? "border-emerald-400/90 focus:border-emerald-500 focus:ring-emerald-100 dark:border-emerald-500/50 dark:focus:border-emerald-400 dark:focus:ring-emerald-500/20"
-                          : "border-slate-300/90 focus:border-indigo-500 focus:ring-indigo-100 dark:border-slate-700/80 dark:focus:border-indigo-400 dark:focus:ring-indigo-500/25"
-                    }`}
-                  />
-                  {isConfirmValid && (
-                    <span
-                      className="pointer-events-none absolute inset-y-0 right-10 flex items-center text-emerald-600 dark:text-emerald-400"
+                    <AlertTriangle
+                      className="h-2.5 w-2.5 shrink-0"
                       aria-hidden="true"
-                    >
-                      <CheckCircle2 className="h-4 w-4" />
-                    </span>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => setShowConfirm((prev) => !prev)}
-                    aria-label={
-                      showConfirm
-                        ? "Hide confirm password"
-                        : "Show confirm password"
-                    }
-                    aria-pressed={showConfirm}
-                    className="absolute inset-y-0 right-0 flex items-center rounded-r-xl px-3.5 text-slate-500 transition-colors hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-100"
-                  >
-                    {showConfirm ? (
-                      <EyeOff className="h-4 w-4" />
-                    ) : (
-                      <Eye className="h-4 w-4" />
-                    )}
-                  </button>
-                </div>
-                {fieldErrors.confirmPassword && (
-                  <p
-                    id="reg-confirm-error"
-                    role="alert"
-                    className="mt-1.5 flex items-center gap-1.5 text-xs font-medium text-rose-600 dark:text-rose-400"
-                  >
-                    <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-                    <span>{fieldErrors.confirmPassword}</span>
-                  </p>
+                    />
+                    Caps Lock
+                  </span>
                 )}
               </div>
+              <div className="relative mt-1.5">
+                <span className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400 dark:text-slate-500">
+                  <Lock className="h-4 w-4" aria-hidden="true" />
+                </span>
+                <input
+                  ref={passwordRef}
+                  id="reg-password"
+                  name="password"
+                  type={showPassword ? "text" : "password"}
+                  maxLength={100}
+                  autoComplete="new-password"
+                  placeholder="Create a password"
+                  value={password}
+                  onChange={(e) => handlePasswordChange(e.target.value)}
+                  onBlur={handlePasswordBlur}
+                  onKeyDown={handlePasswordKeyEvent}
+                  onKeyUp={handlePasswordKeyEvent}
+                  aria-invalid={Boolean(fieldErrors.password)}
+                  aria-describedby={
+                    fieldErrors.password
+                      ? "reg-password-error reg-password-requirements"
+                      : "reg-password-requirements"
+                  }
+                  className={`block w-full rounded-lg border bg-white py-2.5 pl-9 pr-10 text-sm text-slate-900 placeholder:text-slate-400 transition-colors focus:outline-none focus:ring-2 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500 ${
+                    fieldErrors.password
+                      ? "border-rose-400 focus:border-rose-500 focus:ring-rose-500/20 dark:border-rose-500/70 dark:focus:border-rose-400"
+                      : passwordStrength.score === 4 && hasSubmitted
+                        ? "border-emerald-500/80 focus:border-emerald-500 focus:ring-emerald-500/20 dark:border-emerald-500/60"
+                        : "border-slate-300 focus:border-indigo-500 focus:ring-indigo-500/20 dark:border-slate-700 dark:focus:border-indigo-400"
+                  }`}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  aria-pressed={showPassword}
+                  className="absolute inset-y-0 right-0 flex items-center rounded-r-lg px-3 text-slate-400 transition-colors hover:text-slate-700 dark:text-slate-500 dark:hover:text-slate-200"
+                >
+                  {showPassword ? (
+                    <EyeOff className="h-4 w-4" aria-hidden="true" />
+                  ) : (
+                    <Eye className="h-4 w-4" aria-hidden="true" />
+                  )}
+                </button>
+              </div>
+              {fieldErrors.password && (
+                <p
+                  id="reg-password-error"
+                  role="alert"
+                  className="mt-1.5 flex items-start gap-1.5 text-xs font-medium text-rose-600 dark:text-rose-400"
+                >
+                  <AlertCircle
+                    className="mt-0.5 h-3.5 w-3.5 shrink-0"
+                    aria-hidden="true"
+                  />
+                  <span>{fieldErrors.password}</span>
+                </p>
+              )}
             </div>
 
-            {/* Live 4-Segment Password Strength Meter & 5-Item Checklist */}
-            <div
-              id="reg-password-requirements"
-              className="rounded-2xl border border-slate-200/90 bg-slate-50/85 p-3.5 dark:border-slate-700/70 dark:bg-slate-900/65"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">
-                  Password Strength
+            <div>
+              <label
+                htmlFor="reg-confirm"
+                className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
+              >
+                Confirm Password <span className="text-rose-500">*</span>
+              </label>
+              <div className="relative mt-1.5">
+                <span className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400 dark:text-slate-500">
+                  <Lock className="h-4 w-4" aria-hidden="true" />
                 </span>
+                <input
+                  ref={confirmPasswordRef}
+                  id="reg-confirm"
+                  name="confirmPassword"
+                  type={showConfirm ? "text" : "password"}
+                  maxLength={100}
+                  autoComplete="new-password"
+                  placeholder="Re-enter password"
+                  value={confirmPassword}
+                  onChange={(e) => handleConfirmPasswordChange(e.target.value)}
+                  onBlur={handlePasswordBlur}
+                  onKeyDown={handlePasswordKeyEvent}
+                  onKeyUp={handlePasswordKeyEvent}
+                  aria-invalid={Boolean(fieldErrors.confirmPassword)}
+                  aria-describedby={
+                    fieldErrors.confirmPassword
+                      ? "reg-confirm-error"
+                      : undefined
+                  }
+                  className={`block w-full rounded-lg border bg-white py-2.5 pl-9 text-sm text-slate-900 placeholder:text-slate-400 transition-colors focus:outline-none focus:ring-2 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500 ${
+                    isConfirmValid ? "pr-14" : "pr-10"
+                  } ${
+                    fieldErrors.confirmPassword
+                      ? "border-rose-400 focus:border-rose-500 focus:ring-rose-500/20 dark:border-rose-500/70 dark:focus:border-rose-400"
+                      : isConfirmValid
+                        ? "border-emerald-500/80 focus:border-emerald-500 focus:ring-emerald-500/20 dark:border-emerald-500/60"
+                        : "border-slate-300 focus:border-indigo-500 focus:ring-indigo-500/20 dark:border-slate-700 dark:focus:border-indigo-400"
+                  }`}
+                />
+                {isConfirmValid && (
+                  <span
+                    className="pointer-events-none absolute inset-y-0 right-9 flex items-center text-emerald-600 dark:text-emerald-400"
+                    aria-hidden="true"
+                  >
+                    <CheckCircle2 className="h-4 w-4" />
+                  </span>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setShowConfirm((prev) => !prev)}
+                  aria-label={
+                    showConfirm
+                      ? "Hide confirm password"
+                      : "Show confirm password"
+                  }
+                  aria-pressed={showConfirm}
+                  className="absolute inset-y-0 right-0 flex items-center rounded-r-lg px-3 text-slate-400 transition-colors hover:text-slate-700 dark:text-slate-500 dark:hover:text-slate-200"
+                >
+                  {showConfirm ? (
+                    <EyeOff className="h-4 w-4" aria-hidden="true" />
+                  ) : (
+                    <Eye className="h-4 w-4" aria-hidden="true" />
+                  )}
+                </button>
+              </div>
+              {fieldErrors.confirmPassword && (
+                <p
+                  id="reg-confirm-error"
+                  role="alert"
+                  className="mt-1.5 flex items-start gap-1.5 text-xs font-medium text-rose-600 dark:text-rose-400"
+                >
+                  <AlertCircle
+                    className="mt-0.5 h-3.5 w-3.5 shrink-0"
+                    aria-hidden="true"
+                  />
+                  <span>{fieldErrors.confirmPassword}</span>
+                </p>
+              )}
+            </div>
+          </div>
+
+          {/* Understated Password Requirements Box */}
+          <div
+            id="reg-password-requirements"
+            className="rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-900/60"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                Password strength
+              </span>
+
+              <div className="flex items-center gap-2.5">
+                <div
+                  className="grid w-24 grid-cols-4 gap-1"
+                  role="meter"
+                  aria-label="Password strength"
+                  aria-valuemin={0}
+                  aria-valuemax={4}
+                  aria-valuenow={passwordStrength.score}
+                  aria-valuetext={
+                    password.length === 0
+                      ? "Must meet all 5 rules"
+                      : passwordStrength.label
+                  }
+                >
+                  {[1, 2, 3, 4].map((segment) => {
+                    const filled =
+                      password.length > 0 && passwordStrength.score >= segment;
+                    return (
+                      <span
+                        key={segment}
+                        className={`h-1.5 rounded-full transition-colors ${
+                          filled
+                            ? activeSegmentColor
+                            : "bg-slate-200 dark:bg-slate-700"
+                        }`}
+                      />
+                    );
+                  })}
+                </div>
+
                 <span
                   aria-live="polite"
-                  className={`text-xs font-semibold ${
+                  className={`text-xs font-medium ${
                     password.length === 0
                       ? "text-slate-500 dark:text-slate-400"
                       : STRENGTH_LABEL_COLORS[passwordStrength.score]
                   }`}
                 >
                   {password.length === 0
-                    ? "Enter a password"
+                    ? "Must meet all 5 rules"
                     : passwordStrength.label}
                 </span>
               </div>
+            </div>
 
-              <div
-                className="mt-2 grid grid-cols-4 gap-1.5"
-                role="meter"
-                aria-label="Password strength"
-                aria-valuemin={0}
-                aria-valuemax={4}
-                aria-valuenow={passwordStrength.score}
-                aria-valuetext={
-                  password.length === 0 ? "Empty" : passwordStrength.label
-                }
-              >
-                {[1, 2, 3, 4].map((segment) => {
-                  const filled =
-                    password.length > 0 && passwordStrength.score >= segment;
-                  return (
-                    <span
-                      key={segment}
-                      className={`h-1.5 rounded-full transition-colors duration-200 ${
-                        filled
-                          ? activeSegmentColor
-                          : "bg-slate-200/95 dark:bg-slate-700/80"
-                      }`}
-                    />
-                  );
-                })}
-              </div>
-
-              <ul className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1.5 sm:grid-cols-3">
-                {passwordChecklist.map((item) => (
-                  <li
-                    key={item.key}
-                    className={`flex items-center gap-1.5 text-xs transition-colors ${
+            <ul className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1.5">
+              {passwordRules.map((item) => (
+                <li
+                  key={item.key}
+                  className={`inline-flex items-center gap-1.5 text-xs transition-colors ${
+                    item.met
+                      ? "font-medium text-emerald-700 dark:text-emerald-400"
+                      : "text-slate-500 dark:text-slate-400"
+                  }`}
+                >
+                  <span
+                    aria-hidden="true"
+                    className={`inline-flex h-3.5 w-3.5 items-center justify-center rounded-full transition-colors ${
                       item.met
-                        ? "font-medium text-emerald-700 dark:text-emerald-300"
-                        : "text-slate-500 dark:text-slate-400"
+                        ? "bg-emerald-600 text-white dark:bg-emerald-500"
+                        : "bg-slate-200 text-slate-400 dark:bg-slate-700 dark:text-slate-500"
                     }`}
                   >
-                    <span
-                      aria-hidden="true"
-                      className={`inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full border transition-colors ${
-                        item.met
-                          ? "border-emerald-500 bg-emerald-500 text-white dark:border-emerald-400 dark:bg-emerald-500"
-                          : "border-slate-300 bg-white dark:border-slate-600 dark:bg-slate-800/80"
-                      }`}
-                    >
-                      {item.met && <Check className="h-2.5 w-2.5 stroke-[3]" />}
-                    </span>
-                    <span>{item.label}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </div>
-
-          {/* Interactive 3-Card Campus Role Selector */}
-          <div>
-            <span
-              id="reg-role-label"
-              className="block text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-200"
-            >
-              Campus Portal Role
-            </span>
-            <div
-              role="radiogroup"
-              aria-labelledby="reg-role-label"
-              className="mt-2 grid grid-cols-1 gap-2.5 sm:grid-cols-3"
-            >
-              {CAMPUS_ROLE_OPTIONS.map((option) => {
-                const Icon = option.icon;
-                const selected = role === option.value;
-                return (
-                  <button
-                    key={option.value}
-                    type="button"
-                    role="radio"
-                    aria-checked={selected}
-                    onClick={() => setRole(option.value)}
-                    className={`btn-modern relative flex flex-col items-start overflow-hidden rounded-2xl border p-3.5 text-left transition-colors ${
-                      selected
-                        ? "border-transparent text-slate-900 dark:text-white"
-                        : "border-slate-200/90 bg-white/80 text-slate-700 hover:border-slate-300 hover:bg-white dark:border-slate-700/80 dark:bg-slate-900/60 dark:text-slate-300 dark:hover:border-slate-600 dark:hover:bg-slate-900/85"
-                    }`}
-                  >
-                    {selected && (
-                      <m.span
-                        layoutId="regRoleIndicator"
-                        transition={{
-                          type: "spring",
-                          stiffness: 420,
-                          damping: 32,
-                        }}
-                        aria-hidden="true"
-                        className={`pointer-events-none absolute inset-0 rounded-2xl border-2 shadow-sm ${option.activeBorderClass}`}
-                      />
-                    )}
-                    <div className="relative z-10 flex w-full items-center justify-between gap-2">
-                      <span
-                        className={`inline-flex h-8 w-8 items-center justify-center rounded-xl ${option.iconClass}`}
-                      >
-                        <Icon className="h-4 w-4" aria-hidden="true" />
-                      </span>
-                      <span
-                        aria-hidden="true"
-                        className={`inline-flex h-4 w-4 items-center justify-center rounded-full border transition-colors ${
-                          selected
-                            ? "border-indigo-600 bg-indigo-600 text-white dark:border-indigo-400 dark:bg-indigo-500"
-                            : "border-slate-300 bg-white/90 dark:border-slate-600 dark:bg-slate-800"
-                        }`}
-                      >
-                        {selected && (
-                          <Check className="h-2.5 w-2.5 stroke-[3]" />
-                        )}
-                      </span>
-                    </div>
-                    <span className="relative z-10 mt-2.5 text-xs font-bold leading-snug text-slate-900 dark:text-white">
-                      {option.title}
-                    </span>
-                    <span className="relative z-10 mt-1 text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">
-                      {option.description}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
+                    <Check className="h-2.5 w-2.5 stroke-[3]" />
+                  </span>
+                  <span>{item.label}</span>
+                </li>
+              ))}
+            </ul>
           </div>
 
           {hasSubmitted && validationErrorCount > 0 && (
             <div
               role="alert"
               aria-live="polite"
-              className="flex items-center gap-2 rounded-xl border border-rose-300/90 bg-rose-50/90 px-3.5 py-2.5 text-xs font-medium text-rose-700 dark:border-rose-500/40 dark:bg-rose-500/15 dark:text-rose-200"
+              className="flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-200"
             >
-              <AlertCircle className="h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" />
+              <AlertCircle
+                className="h-3.5 w-3.5 shrink-0 text-rose-600 dark:text-rose-400"
+                aria-hidden="true"
+              />
               <span>
                 Please fix the {validationErrorCount} highlighted{" "}
-                {validationErrorCount === 1 ? "field" : "fields"} above before
-                creating your account.
+                {validationErrorCount === 1 ? "field" : "fields"} above.
               </span>
             </div>
           )}
 
-          <button
-            type="submit"
-            disabled={submitting}
-            className="btn-modern glass-sweep mt-2 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 via-indigo-600 to-sky-600 px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-indigo-600/25 hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-60 dark:from-indigo-500 dark:via-indigo-500 dark:to-sky-500 dark:shadow-indigo-950/50"
-          >
-            {submitting ? (
-              <>
-                <Loader2 className="h-4 w-4 animate-spin" />
-                Creating campus account…
-              </>
-            ) : (
-              <>
-                Create Campus Account
-                <ArrowRight className="h-4 w-4" />
-              </>
-            )}
-          </button>
-        </form>
+          {/* Bottom Action Row */}
+          <div className="flex flex-col gap-3 pt-1 sm:flex-row sm:items-center sm:justify-between">
+            <p className="order-2 text-center text-sm text-slate-600 dark:text-slate-400 sm:order-1 sm:text-left">
+              Already have an account?{" "}
+              <Link
+                href="/login"
+                className="font-semibold text-indigo-600 transition-colors hover:text-indigo-700 dark:text-indigo-400 dark:hover:text-indigo-300"
+              >
+                Sign in
+              </Link>
+            </p>
 
-        <p className="text-center text-sm text-slate-600 dark:text-slate-300">
-          Already have a campus account?{" "}
-          <Link
-            href="/login"
-            className="font-semibold text-indigo-600 transition-colors hover:text-indigo-700 dark:text-indigo-400 dark:hover:text-indigo-300"
-          >
-            Sign in
-          </Link>
-        </p>
+            <button
+              type="submit"
+              disabled={submitting}
+              className="order-1 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-indigo-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-indigo-500 dark:hover:bg-indigo-400 dark:focus-visible:ring-offset-slate-950 sm:order-2 sm:w-auto"
+            >
+              {submitting ? (
+                <>
+                  <Loader2
+                    className="h-4 w-4 animate-spin"
+                    aria-hidden="true"
+                  />
+                  Creating account…
+                </>
+              ) : (
+                "Create Account"
+              )}
+            </button>
+          </div>
+        </form>
       </div>
     </AuthStageLayout>
   );

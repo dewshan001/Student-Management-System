@@ -6,8 +6,8 @@ import { useRouter } from "next/navigation";
 import {
   AlertCircle,
   AlertTriangle,
-  ArrowRight,
   BookOpen,
+  Check,
   CheckCircle2,
   Eye,
   EyeOff,
@@ -27,61 +27,37 @@ import {
 } from "@/lib/authValidation";
 
 type LoginField = "email" | "password";
+type SampleRoleKey = "admin" | "instructor" | "student";
 
-interface CampusAccountPreset {
-  key: "admin" | "instructor" | "student";
+interface SampleAccountPreset {
+  key: SampleRoleKey;
   title: string;
-  subtitle: string;
   email: string;
   password: string;
   icon: React.ComponentType<{ className?: string }>;
-  cardClass: string;
-  activeRing: string;
-  iconClass: string;
 }
 
-const CAMPUS_ACCOUNTS: CampusAccountPreset[] = [
+const SAMPLE_ACCOUNTS: SampleAccountPreset[] = [
   {
     key: "admin",
-    title: "Registrar & Admin",
-    subtitle: "Catalog & Bursar",
+    title: "Administrator",
     email: "admin@sms.edu",
     password: "Admin@123",
     icon: ShieldCheck,
-    cardClass:
-      "border-indigo-200/90 bg-indigo-50/70 text-indigo-950 hover:border-indigo-300 hover:bg-indigo-100/80 dark:border-indigo-400/25 dark:bg-indigo-500/10 dark:text-indigo-100 dark:hover:border-indigo-400/45 dark:hover:bg-indigo-500/20",
-    activeRing:
-      "ring-2 ring-indigo-500/60 border-indigo-400 dark:ring-indigo-400/60 dark:border-indigo-400/70",
-    iconClass:
-      "bg-indigo-600/10 text-indigo-700 dark:bg-indigo-400/20 dark:text-indigo-300",
   },
   {
     key: "instructor",
-    title: "Faculty",
-    subtitle: "Rosters & Grades",
+    title: "Instructor",
     email: "instructor@sms.edu",
     password: "Instructor@123",
     icon: BookOpen,
-    cardClass:
-      "border-amber-200/90 bg-amber-50/70 text-amber-950 hover:border-amber-300 hover:bg-amber-100/80 dark:border-amber-400/25 dark:bg-amber-500/10 dark:text-amber-100 dark:hover:border-amber-400/45 dark:hover:bg-amber-500/20",
-    activeRing:
-      "ring-2 ring-amber-500/60 border-amber-400 dark:ring-amber-400/60 dark:border-amber-400/70",
-    iconClass:
-      "bg-amber-600/10 text-amber-700 dark:bg-amber-400/20 dark:text-amber-300",
   },
   {
     key: "student",
     title: "Student",
-    subtitle: "Tuition & Courses",
     email: "student@sms.edu",
     password: "Student@123",
     icon: GraduationCap,
-    cardClass:
-      "border-emerald-200/90 bg-emerald-50/70 text-emerald-950 hover:border-emerald-300 hover:bg-emerald-100/80 dark:border-emerald-400/25 dark:bg-emerald-500/10 dark:text-emerald-100 dark:hover:border-emerald-400/45 dark:hover:bg-emerald-500/20",
-    activeRing:
-      "ring-2 ring-emerald-500/60 border-emerald-400 dark:ring-emerald-400/60 dark:border-emerald-400/70",
-    iconClass:
-      "bg-emerald-600/10 text-emerald-700 dark:bg-emerald-400/20 dark:text-emerald-300",
   },
 ];
 
@@ -97,9 +73,9 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [capsLockOn, setCapsLockOn] = useState(false);
-  const [selectedPreset, setSelectedPreset] = useState<
-    CampusAccountPreset["key"] | null
-  >(null);
+  const [selectedPreset, setSelectedPreset] = useState<SampleRoleKey | null>(
+    null
+  );
 
   const [hasSubmitted, setHasSubmitted] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<
@@ -108,7 +84,7 @@ export default function LoginPage() {
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  // Preserve ?demo=admin|instructor|student auto-prefill from landing page CTAs
+  // Preserve ?demo=admin|instructor|student query param autofill
   useEffect(() => {
     if (typeof window === "undefined") return;
     const presetParam = new URLSearchParams(window.location.search)
@@ -117,7 +93,7 @@ export default function LoginPage() {
       .toLowerCase();
     if (!presetParam) return;
 
-    const matched = CAMPUS_ACCOUNTS.find((acct) => acct.key === presetParam);
+    const matched = SAMPLE_ACCOUNTS.find((acct) => acct.key === presetParam);
     if (matched) {
       setEmail(matched.email);
       setPassword(matched.password);
@@ -128,20 +104,12 @@ export default function LoginPage() {
     }
   }, []);
 
-  // Auto-redirect authenticated users to their portal dashboard
+  // Redirect already authenticated users to /dashboard
   useEffect(() => {
     if (!authLoading && user) {
       router.replace("/dashboard");
     }
   }, [authLoading, user, router]);
-
-  const validateSingleField = (
-    field: LoginField,
-    value: string
-  ): string | null => {
-    if (field === "email") return validateEmailField(value);
-    return validateLoginPassword(value);
-  };
 
   const setSingleFieldError = (field: LoginField, error: string | null) => {
     setFieldErrors((prev) => {
@@ -161,7 +129,7 @@ export default function LoginPage() {
     setSelectedPreset(null);
     setFormError(null);
     if (hasSubmitted) {
-      setSingleFieldError("email", validateSingleField("email", value));
+      setSingleFieldError("email", validateEmailField(value));
     }
   };
 
@@ -170,7 +138,7 @@ export default function LoginPage() {
     setSelectedPreset(null);
     setFormError(null);
     if (hasSubmitted) {
-      setSingleFieldError("password", validateSingleField("password", value));
+      setSingleFieldError("password", validateLoginPassword(value));
     }
   };
 
@@ -184,10 +152,10 @@ export default function LoginPage() {
     }
   };
 
-  const applyCampusAccount = (preset: CampusAccountPreset) => {
+  const applySampleAccount = (preset: SampleAccountPreset) => {
+    setSelectedPreset(preset.key);
     setEmail(preset.email);
     setPassword(preset.password);
-    setSelectedPreset(preset.key);
     setHasSubmitted(false);
     setFieldErrors({});
     setFormError(null);
@@ -251,38 +219,123 @@ export default function LoginPage() {
     email.trim().length > 0 &&
     validateEmailField(email) === null;
 
+  const showcase = (
+    <div>
+      <p className="text-xs font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+        Academic Portal
+      </p>
+
+      <h1 className="mt-2.5 font-display text-2xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-3xl">
+        Sign in to the Student Management System
+      </h1>
+
+      <p className="mt-3 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
+        Access your courses, student records, and enrollment tools based on your
+        assigned role.
+      </p>
+
+      {/* Compact Quick Access Accounts */}
+      <div className="mt-7">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+            Sample Portal Accounts
+          </span>
+          <span className="text-xs text-slate-500 dark:text-slate-400">
+            Click to fill
+          </span>
+        </div>
+
+        <div
+          role="group"
+          aria-label="Sample portal accounts"
+          className="mt-2.5 space-y-2"
+        >
+          {SAMPLE_ACCOUNTS.map((account) => {
+            const Icon = account.icon;
+            const isSelected = selectedPreset === account.key;
+
+            return (
+              <button
+                key={account.key}
+                type="button"
+                onClick={() => applySampleAccount(account)}
+                aria-pressed={isSelected}
+                className={`flex w-full items-center gap-3 rounded-lg border px-3.5 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
+                  isSelected
+                    ? "border-indigo-600 bg-indigo-50/60 dark:border-indigo-400 dark:bg-indigo-500/10"
+                    : "border-slate-200 bg-white hover:border-indigo-300 hover:bg-indigo-50/40 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-indigo-500/40"
+                }`}
+              >
+                <span
+                  className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-md ${
+                    isSelected
+                      ? "bg-indigo-600 text-white dark:bg-indigo-500"
+                      : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"
+                  }`}
+                >
+                  <Icon className="h-4 w-4" aria-hidden="true" />
+                </span>
+
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-sm font-semibold text-slate-900 dark:text-white">
+                    {account.title}
+                  </div>
+                  <div className="truncate text-xs text-slate-500 dark:text-slate-400">
+                    {account.email}
+                  </div>
+                </div>
+
+                {isSelected && (
+                  <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-indigo-100 px-2 py-0.5 text-[11px] font-semibold text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-300">
+                    <Check className="h-3 w-3 stroke-[2.5]" aria-hidden="true" />
+                    Selected
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+
   return (
-    <AuthStageLayout
-      mode="login"
-      eyebrow="Fall 2026 Campus Portal"
-      title="Sign in to"
-      accentTitle="ScholarOS"
-      subtitle="Access your student schedule, faculty rosters, or registrar command center."
-      maxWidthClass="max-w-lg"
-    >
-      <div className="space-y-6">
+    <AuthStageLayout mode="login" showcase={showcase}>
+      <div className="mx-auto w-full max-w-[440px]">
+        <div>
+          <h2 className="font-display text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+            Welcome back
+          </h2>
+          <p className="mt-1.5 text-sm text-slate-600 dark:text-slate-400">
+            Enter your email and password to continue.
+          </p>
+        </div>
+
         {formError && (
           <div
             role="alert"
             aria-live="assertive"
-            className="flex items-start gap-2.5 rounded-2xl border border-rose-300/90 bg-rose-50/95 px-4 py-3 text-sm font-medium text-rose-800 shadow-sm dark:border-rose-500/40 dark:bg-rose-500/15 dark:text-rose-200"
+            className="mt-5 flex items-start gap-2.5 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-800 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-200"
           >
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" />
+            <AlertCircle
+              className="mt-0.5 h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400"
+              aria-hidden="true"
+            />
             <span>{formError}</span>
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+        <form onSubmit={handleSubmit} className="mt-6 space-y-4" noValidate>
           {/* Email Address */}
           <div>
             <label
               htmlFor="login-email"
-              className="block text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-200"
+              className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
             >
-              University Email
+              Email Address
             </label>
             <div className="relative mt-1.5">
-              <span className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400 dark:text-slate-500">
+              <span className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400 dark:text-slate-500">
                 <Mail className="h-4 w-4" aria-hidden="true" />
               </span>
               <input
@@ -299,17 +352,17 @@ export default function LoginPage() {
                 aria-describedby={
                   fieldErrors.email ? "login-email-error" : undefined
                 }
-                className={`block w-full rounded-xl border bg-white/95 py-2.5 pl-10 pr-10 text-sm text-slate-900 placeholder:text-slate-400 shadow-sm transition-colors focus:bg-white focus:outline-none focus:ring-2 dark:bg-slate-900/85 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:bg-slate-900 ${
+                className={`block w-full rounded-lg border bg-white py-2.5 pl-9 pr-9 text-sm text-slate-900 placeholder:text-slate-400 transition-colors focus:outline-none focus:ring-2 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500 ${
                   fieldErrors.email
-                    ? "border-rose-400 focus:border-rose-500 focus:ring-rose-200 dark:border-rose-500/70 dark:focus:border-rose-400 dark:focus:ring-rose-500/25"
+                    ? "border-rose-400 focus:border-rose-500 focus:ring-rose-500/20 dark:border-rose-500/70 dark:focus:border-rose-400"
                     : isEmailValid
-                      ? "border-emerald-400/90 focus:border-emerald-500 focus:ring-emerald-100 dark:border-emerald-500/50 dark:focus:border-emerald-400 dark:focus:ring-emerald-500/20"
-                      : "border-slate-300/90 focus:border-indigo-500 focus:ring-indigo-100 dark:border-slate-700/80 dark:focus:border-indigo-400 dark:focus:ring-indigo-500/25"
+                      ? "border-emerald-500/80 focus:border-emerald-500 focus:ring-emerald-500/20 dark:border-emerald-500/60"
+                      : "border-slate-300 focus:border-indigo-500 focus:ring-indigo-500/20 dark:border-slate-700 dark:focus:border-indigo-400"
                 }`}
               />
               {isEmailValid && (
                 <span
-                  className="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3.5 text-emerald-600 dark:text-emerald-400"
+                  className="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3 text-emerald-600 dark:text-emerald-400"
                   aria-hidden="true"
                 >
                   <CheckCircle2 className="h-4 w-4" />
@@ -322,7 +375,10 @@ export default function LoginPage() {
                 role="alert"
                 className="mt-1.5 flex items-center gap-1.5 text-xs font-medium text-rose-600 dark:text-rose-400"
               >
-                <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                <AlertCircle
+                  className="h-3.5 w-3.5 shrink-0"
+                  aria-hidden="true"
+                />
                 <span>{fieldErrors.email}</span>
               </p>
             )}
@@ -333,7 +389,7 @@ export default function LoginPage() {
             <div className="flex items-center justify-between gap-2">
               <label
                 htmlFor="login-password"
-                className="block text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-200"
+                className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
               >
                 Password
               </label>
@@ -341,15 +397,18 @@ export default function LoginPage() {
                 <span
                   role="status"
                   aria-live="polite"
-                  className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800 dark:border-amber-400/40 dark:bg-amber-500/15 dark:text-amber-300"
+                  className="inline-flex items-center gap-1 rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300"
                 >
-                  <AlertTriangle className="h-3 w-3 shrink-0" />
+                  <AlertTriangle
+                    className="h-3 w-3 shrink-0"
+                    aria-hidden="true"
+                  />
                   Caps Lock is on
                 </span>
               )}
             </div>
             <div className="relative mt-1.5">
-              <span className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400 dark:text-slate-500">
+              <span className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400 dark:text-slate-500">
                 <Lock className="h-4 w-4" aria-hidden="true" />
               </span>
               <input
@@ -369,10 +428,10 @@ export default function LoginPage() {
                 aria-describedby={
                   fieldErrors.password ? "login-password-error" : undefined
                 }
-                className={`block w-full rounded-xl border bg-white/95 py-2.5 pl-10 pr-11 text-sm text-slate-900 placeholder:text-slate-400 shadow-sm transition-colors focus:bg-white focus:outline-none focus:ring-2 dark:bg-slate-900/85 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:bg-slate-900 ${
+                className={`block w-full rounded-lg border bg-white py-2.5 pl-9 pr-10 text-sm text-slate-900 placeholder:text-slate-400 transition-colors focus:outline-none focus:ring-2 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500 ${
                   fieldErrors.password
-                    ? "border-rose-400 focus:border-rose-500 focus:ring-rose-200 dark:border-rose-500/70 dark:focus:border-rose-400 dark:focus:ring-rose-500/25"
-                    : "border-slate-300/90 focus:border-indigo-500 focus:ring-indigo-100 dark:border-slate-700/80 dark:focus:border-indigo-400 dark:focus:ring-indigo-500/25"
+                    ? "border-rose-400 focus:border-rose-500 focus:ring-rose-500/20 dark:border-rose-500/70 dark:focus:border-rose-400"
+                    : "border-slate-300 focus:border-indigo-500 focus:ring-indigo-500/20 dark:border-slate-700 dark:focus:border-indigo-400"
                 }`}
               />
               <button
@@ -380,12 +439,12 @@ export default function LoginPage() {
                 onClick={() => setShowPassword((prev) => !prev)}
                 aria-label={showPassword ? "Hide password" : "Show password"}
                 aria-pressed={showPassword}
-                className="absolute inset-y-0 right-0 flex items-center rounded-r-xl px-3.5 text-slate-500 transition-colors hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-100"
+                className="absolute inset-y-0 right-0 flex items-center rounded-r-lg px-3 text-slate-400 transition-colors hover:text-slate-700 dark:text-slate-500 dark:hover:text-slate-200"
               >
                 {showPassword ? (
-                  <EyeOff className="h-4 w-4" />
+                  <EyeOff className="h-4 w-4" aria-hidden="true" />
                 ) : (
-                  <Eye className="h-4 w-4" />
+                  <Eye className="h-4 w-4" aria-hidden="true" />
                 )}
               </button>
             </div>
@@ -395,7 +454,10 @@ export default function LoginPage() {
                 role="alert"
                 className="mt-1.5 flex items-center gap-1.5 text-xs font-medium text-rose-600 dark:text-rose-400"
               >
-                <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                <AlertCircle
+                  className="h-3.5 w-3.5 shrink-0"
+                  aria-hidden="true"
+                />
                 <span>{fieldErrors.password}</span>
               </p>
             )}
@@ -404,79 +466,26 @@ export default function LoginPage() {
           <button
             type="submit"
             disabled={submitting}
-            className="btn-modern glass-sweep mt-2 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 via-indigo-600 to-sky-600 px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-indigo-600/25 hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-60 dark:from-indigo-500 dark:via-indigo-500 dark:to-sky-500 dark:shadow-indigo-950/50"
+            className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-indigo-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-indigo-500 dark:hover:bg-indigo-400 dark:focus-visible:ring-offset-slate-950"
           >
             {submitting ? (
               <>
-                <Loader2 className="h-4 w-4 animate-spin" />
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
                 Signing in…
               </>
             ) : (
-              <>
-                Sign In to Portal
-                <ArrowRight className="h-4 w-4" />
-              </>
+              "Sign In"
             )}
           </button>
         </form>
 
-        {/* Quick Campus Portal Autofill */}
-        <div className="border-t border-slate-200/80 pt-5 dark:border-slate-700/70">
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">
-              Sample Campus Accounts
-            </p>
-            <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-              Select to autofill
-            </span>
-          </div>
-
-          <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-            {CAMPUS_ACCOUNTS.map((account) => {
-              const Icon = account.icon;
-              const isSelected = selectedPreset === account.key;
-              return (
-                <button
-                  key={account.key}
-                  type="button"
-                  onClick={() => applyCampusAccount(account)}
-                  aria-pressed={isSelected}
-                  className={`btn-modern group flex flex-col items-start rounded-2xl border p-3 text-left transition-colors ${account.cardClass} ${
-                    isSelected ? account.activeRing : ""
-                  }`}
-                >
-                  <div className="flex w-full items-center justify-between gap-2">
-                    <span
-                      className={`inline-flex h-7 w-7 items-center justify-center rounded-lg ${account.iconClass}`}
-                    >
-                      <Icon className="h-4 w-4" aria-hidden="true" />
-                    </span>
-                    {isSelected && (
-                      <CheckCircle2
-                        className="h-3.5 w-3.5 shrink-0 opacity-90"
-                        aria-hidden="true"
-                      />
-                    )}
-                  </div>
-                  <span className="mt-2.5 text-xs font-bold leading-tight">
-                    {account.title}
-                  </span>
-                  <span className="mt-0.5 text-[11px] leading-tight opacity-80">
-                    {account.subtitle}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        <p className="text-center text-sm text-slate-600 dark:text-slate-300">
-          New to ScholarOS?{" "}
+        <p className="mt-6 text-center text-sm text-slate-600 dark:text-slate-400">
+          Don&apos;t have an account?{" "}
           <Link
             href="/register"
             className="font-semibold text-indigo-600 transition-colors hover:text-indigo-700 dark:text-indigo-400 dark:hover:text-indigo-300"
           >
-            Create a campus account
+            Create account
           </Link>
         </p>
       </div>
