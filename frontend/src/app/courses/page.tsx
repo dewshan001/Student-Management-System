@@ -6,9 +6,9 @@ import {
   Building2,
   Calendar,
   CheckCircle2,
-  CreditCard,
   LayoutGrid,
   List,
+  Loader2,
   Pencil,
   Plus,
   Search,
@@ -19,7 +19,6 @@ import {
 import api, { extractApiError } from "@/lib/api";
 import {
   COURSE_STATUSES,
-  formatCurrency,
   getCapacityBarColor,
   getCapacityPercent,
 } from "@/lib/format";
@@ -35,8 +34,12 @@ import { Pagination } from "@/components/ui/Pagination";
 import { CardGridSkeleton, TableSkeleton } from "@/components/ui/Skeleton";
 import { CourseFormModal } from "@/components/courses/CourseFormModal";
 import { CourseRosterModal } from "@/components/courses/CourseRosterModal";
-import { PaymentEnrollModal } from "@/components/payments/PaymentEnrollModal";
-import type { CourseDto, CourseStatus, PageResponse } from "@/types/api";
+import type {
+  CourseDto,
+  CourseStatus,
+  EnrollmentDto,
+  PageResponse,
+} from "@/types/api";
 
 type CourseStatusFilter = "ALL" | CourseStatus;
 
@@ -62,7 +65,7 @@ function CoursesContent() {
   const [formOpen, setFormOpen] = useState(false);
   const [editingCourse, setEditingCourse] = useState<CourseDto | null>(null);
   const [rosterCourseId, setRosterCourseId] = useState<number | null>(null);
-  const [checkoutCourse, setCheckoutCourse] = useState<CourseDto | null>(null);
+  const [enrollingIds, setEnrollingIds] = useState<Record<number, boolean>>({});
   const [deletingCourse, setDeletingCourse] = useState<CourseDto | null>(null);
   const [deleting, setDeleting] = useState(false);
   const requestIdRef = useRef(0);
@@ -153,21 +156,41 @@ function CoursesContent() {
     }
   };
 
+  const handleSelfEnroll = async (course: CourseDto) => {
+    if (enrollingIds[course.id]) return;
+    setEnrollingIds((prev) => ({ ...prev, [course.id]: true }));
+    try {
+      await api.post<EnrollmentDto>("/enrollments/self-enroll", {
+        courseId: course.id,
+      });
+      toast.success(
+        `Enrolled in ${course.courseCode}`,
+        `You are now enrolled in ${course.title}.`
+      );
+      await fetchCourses();
+    } catch (err) {
+      toast.error("Enrollment failed", extractApiError(err).message);
+    } finally {
+      setEnrollingIds((prev) => {
+        const next = { ...prev };
+        delete next[course.id];
+        return next;
+      });
+    }
+  };
+
   const renderStudentCourseAction = (course: CourseDto, compact = false) => {
     const seatsLeft = Math.max(0, course.maxCapacity - course.enrolledCount);
     const pad = compact ? "px-2.5 py-1" : "px-3 py-1.5";
+    const isEnrolling = Boolean(enrollingIds[course.id]);
 
     if (course.enrolledByCurrentUser) {
-      const paymentLabel =
-        course.currentUserPaymentStatus === "WAIVED"
-          ? "Enrolled (Waived)"
-          : "Enrolled (Paid)";
       return (
         <span
           className={`inline-flex items-center gap-1.5 rounded-xl bg-emerald-50 ${pad} text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-200`}
         >
           <CheckCircle2 className="h-3.5 w-3.5" />
-          {paymentLabel}
+          Enrolled
         </span>
       );
     }
@@ -176,11 +199,21 @@ function CoursesContent() {
       return (
         <button
           type="button"
-          onClick={() => setCheckoutCourse(course)}
-          className={`inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 ${pad} text-xs font-semibold text-white shadow-sm transition-colors hover:bg-indigo-700`}
+          disabled={isEnrolling}
+          onClick={() => handleSelfEnroll(course)}
+          className={`inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 ${pad} text-xs font-semibold text-white shadow-sm transition-colors hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60`}
         >
-          <CreditCard className="h-3.5 w-3.5" />
-          Pay &amp; Enroll ({formatCurrency(course.fee)})
+          {isEnrolling ? (
+            <>
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              Enrolling…
+            </>
+          ) : (
+            <>
+              <Plus className="h-3.5 w-3.5" />
+              Enroll
+            </>
+          )}
         </button>
       );
     }
@@ -207,10 +240,10 @@ function CoursesContent() {
   const courses = data?.content ?? [];
 
   const pageSubtitle = isStudent
-    ? "Browse open courses, check tuition fees and available seats, and pay to enroll."
+    ? "Browse open courses, check available seats, and enroll directly with one click."
     : isInstructor
       ? "View your assigned courses, manage student rosters, and submit grades."
-      : "Manage the academic course catalog, tuition fees, instructor assignments, and rosters.";
+      : "Manage the academic course catalog, instructor assignments, and rosters.";
 
   return (
     <AppShell
@@ -389,7 +422,7 @@ function CoursesContent() {
         viewMode === "grid" ? (
           <CardGridSkeleton count={6} />
         ) : (
-          <TableSkeleton rows={6} cols={7} />
+          <TableSkeleton rows={6} cols={6} />
         )
       ) : courses.length === 0 ? (
         <EmptyState
@@ -480,14 +513,9 @@ function CoursesContent() {
                         <CourseStatusBadge status={course.status} />
                       </div>
 
-                      <div className="mt-3 flex items-start justify-between gap-3">
-                        <h3 className="font-display text-base font-bold text-slate-900">
-                          {course.title}
-                        </h3>
-                        <span className="shrink-0 rounded-lg bg-emerald-50 px-2.5 py-1 font-display text-sm font-bold text-emerald-700 ring-1 ring-inset ring-emerald-200">
-                          {formatCurrency(course.fee)}
-                        </span>
-                      </div>
+                      <h3 className="mt-3 font-display text-base font-bold text-slate-900">
+                        {course.title}
+                      </h3>
 
                       <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-slate-500">
                         {course.description ||
@@ -587,7 +615,6 @@ function CoursesContent() {
                       <th className="px-5 py-3.5">Course</th>
                       <th className="px-4 py-3.5">Department &amp; Term</th>
                       <th className="px-4 py-3.5">Instructor</th>
-                      <th className="px-4 py-3.5">Fee</th>
                       <th className="px-4 py-3.5">Capacity</th>
                       <th className="px-4 py-3.5">Status</th>
                       <th className="px-5 py-3.5 text-right">Actions</th>
@@ -633,11 +660,6 @@ function CoursesContent() {
                           </td>
                           <td className="px-4 py-3.5 text-slate-700">
                             {course.instructorName}
-                          </td>
-                          <td className="px-4 py-3.5">
-                            <span className="font-display font-bold text-emerald-700">
-                              {formatCurrency(course.fee)}
-                            </span>
                           </td>
                           <td className="px-4 py-3.5">
                             <div className="w-32">
@@ -737,16 +759,6 @@ function CoursesContent() {
         courseId={rosterCourseId}
         onClose={() => setRosterCourseId(null)}
         onMutated={fetchCourses}
-      />
-
-      {/* Student Pay & Enroll Checkout Modal */}
-      <PaymentEnrollModal
-        course={checkoutCourse}
-        open={Boolean(checkoutCourse)}
-        onClose={() => setCheckoutCourse(null)}
-        onSuccess={() => {
-          void fetchCourses();
-        }}
       />
 
       {/* Delete Confirmation Modal (ADMIN only) */}

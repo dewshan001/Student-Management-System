@@ -5,7 +5,6 @@ import {
   Building2,
   Calendar,
   Check,
-  DollarSign,
   Loader2,
   Trash2,
   UserCheck,
@@ -14,7 +13,6 @@ import {
 import api, { extractApiError } from "@/lib/api";
 import {
   ENROLLMENT_STATUSES,
-  formatCurrency,
   formatDate,
   getCapacityBarColor,
   getCapacityPercent,
@@ -26,7 +24,6 @@ import { Modal } from "@/components/ui/Modal";
 import {
   CourseStatusBadge,
   EnrollmentStatusBadge,
-  PaymentStatusBadge,
 } from "@/components/ui/Badge";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { Skeleton } from "@/components/ui/Skeleton";
@@ -190,10 +187,6 @@ export function CourseRosterModal({
                   <Calendar className="h-3.5 w-3.5 text-slate-400" />
                   {course.semester}
                 </span>
-                <span className="inline-flex items-center gap-1 font-semibold text-emerald-700">
-                  <DollarSign className="h-3.5 w-3.5" />
-                  {formatCurrency(course.fee)}
-                </span>
               </div>
               <CourseStatusBadge status={course.status} />
             </div>
@@ -270,15 +263,6 @@ export function CourseRosterModal({
                         </div>
                         <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-slate-500">
                           <span>Enrolled {formatDate(enrollment.enrolledAt)}</span>
-                          <PaymentStatusBadge
-                            status={enrollment.paymentStatus}
-                            reference={enrollment.transactionReference}
-                          />
-                          {enrollment.paidAmount != null && (
-                            <span className="font-semibold text-slate-700">
-                              {formatCurrency(enrollment.paidAmount)}
-                            </span>
-                          )}
                         </div>
                       </div>
 

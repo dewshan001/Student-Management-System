@@ -1,8 +1,6 @@
 import type {
   CourseStatus,
   EnrollmentStatus,
-  PaymentMethod,
-  PaymentStatus,
   StudentStatus,
   UserRole,
 } from "@/types/api";
@@ -40,18 +38,6 @@ export const ENROLLMENT_STATUSES: EnrollmentStatus[] = [
 
 export const USER_ROLES: UserRole[] = ["ADMIN", "INSTRUCTOR", "STUDENT"];
 
-export const PAYMENT_METHODS: PaymentMethod[] = [
-  "CARD",
-  "ONLINE_WALLET",
-  "BANK_TRANSFER",
-];
-
-export const PAYMENT_STATUSES: PaymentStatus[] = [
-  "PAID",
-  "FAILED",
-  "REFUNDED",
-];
-
 export function getLocalTodayDate(): string {
   const now = new Date();
   const year = now.getFullYear();
@@ -82,39 +68,6 @@ export function formatDateTime(value?: string | null): string {
     hour: "numeric",
     minute: "2-digit",
   });
-}
-
-export function formatCurrency(
-  amount?: number | null,
-  currency = "USD"
-): string {
-  const numeric =
-    amount === null || amount === undefined || Number.isNaN(Number(amount))
-      ? 0
-      : Number(amount);
-  try {
-    return new Intl.NumberFormat("en-US", {
-      style: "currency",
-      currency,
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    }).format(numeric);
-  } catch {
-    return `$${numeric.toFixed(2)}`;
-  }
-}
-
-export function formatPaymentMethod(method: PaymentMethod): string {
-  switch (method) {
-    case "CARD":
-      return "Credit / Debit Card";
-    case "ONLINE_WALLET":
-      return "Online Wallet";
-    case "BANK_TRANSFER":
-      return "Bank Transfer";
-    default:
-      return method;
-  }
 }
 
 export function formatGpa(gpa?: number | null): string {

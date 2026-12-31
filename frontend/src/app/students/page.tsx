@@ -45,7 +45,7 @@ function StudentAccessRestricted() {
           <p className="mt-2 text-sm leading-relaxed text-slate-600">
             The student directory is restricted to Instructors and
             Administrators. You can view your own academic profile, enrolled
-            courses, and payment receipts from your dashboard.
+            courses, and grades from your dashboard.
           </p>
           <div className="mt-6">
             <Link
@@ -338,7 +338,7 @@ function StudentsDirectoryContent() {
                           title={
                             isInstructor
                               ? "View enrollments & grades"
-                              : "View profile, enrollments & payments"
+                              : "View profile & enrollments"
                           }
                           aria-label={`View ${student.firstName} ${student.lastName}`}
                           className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50/70 px-2.5 py-1.5 text-xs font-semibold text-indigo-700 transition-colors hover:bg-indigo-100"
@@ -410,7 +410,7 @@ function StudentsDirectoryContent() {
                     <Eye className="h-3.5 w-3.5" />
                     {isInstructor
                       ? "Enrollments & Grades"
-                      : "Details & Payments"}
+                      : "Details & Enrollments"}
                   </button>
                   {canEdit && (
                     <button
@@ -459,7 +459,7 @@ function StudentsDirectoryContent() {
         onSaved={fetchStudents}
       />
 
-      {/* Detail, Enrollments & Payments Modal */}
+      {/* Detail & Enrollments Modal */}
       <StudentDetailModal
         studentId={detailStudentId}
         onClose={() => setDetailStudentId(null)}

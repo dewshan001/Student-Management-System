@@ -7,27 +7,22 @@ import {
   Award,
   BookOpen,
   Calendar,
-  CreditCard,
-  DollarSign,
+  CheckCircle2,
   GraduationCap,
   Layers,
-  Receipt,
+  Loader2,
+  Plus,
   RefreshCw,
   UserCheck,
   Users,
 } from "lucide-react";
 import api, { extractApiError } from "@/lib/api";
-import {
-  formatCurrency,
-  formatDate,
-  formatGpa,
-  formatPaymentMethod,
-} from "@/lib/format";
+import { formatDate, formatGpa } from "@/lib/format";
 import { useAuth } from "@/context/AuthContext";
+import { useToast } from "@/context/ToastContext";
 import { AppShell } from "@/components/AppShell";
 import {
   EnrollmentStatusBadge,
-  PaymentStatusBadge,
   StudentStatusBadge,
 } from "@/components/ui/Badge";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
@@ -36,15 +31,15 @@ import {
   StaggerContainer,
   StaggerItem,
 } from "@/components/ui/MotionPrimitives";
-import { PaymentEnrollModal } from "@/components/payments/PaymentEnrollModal";
-import type { CourseDto, StudentDashboardDto } from "@/types/api";
+import type { CourseDto, EnrollmentDto, StudentDashboardDto } from "@/types/api";
 
 export function StudentDashboardView() {
   const { user } = useAuth();
+  const toast = useToast();
   const [dashboard, setDashboard] = useState<StudentDashboardDto | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [checkoutCourse, setCheckoutCourse] = useState<CourseDto | null>(null);
+  const [enrollingIds, setEnrollingIds] = useState<Record<number, boolean>>({});
   const requestIdRef = useRef(0);
 
   const fetchStudentDashboard = useCallback(async () => {
@@ -69,6 +64,29 @@ export function StudentDashboardView() {
     void fetchStudentDashboard();
   }, [fetchStudentDashboard]);
 
+  const handleSelfEnroll = async (course: CourseDto) => {
+    if (enrollingIds[course.id]) return;
+    setEnrollingIds((prev) => ({ ...prev, [course.id]: true }));
+    try {
+      await api.post<EnrollmentDto>("/enrollments/self-enroll", {
+        courseId: course.id,
+      });
+      toast.success(
+        `Enrolled in ${course.courseCode}`,
+        `You are now enrolled in ${course.title}.`
+      );
+      await fetchStudentDashboard();
+    } catch (err) {
+      toast.error("Enrollment failed", extractApiError(err).message);
+    } finally {
+      setEnrollingIds((prev) => {
+        const next = { ...prev };
+        delete next[course.id];
+        return next;
+      });
+    }
+  };
+
   const firstName =
     dashboard?.student?.firstName ||
     user?.fullName?.split(/\s+/)[0] ||
@@ -77,14 +95,18 @@ export function StudentDashboardView() {
   const kpiCards = dashboard
     ? [
         {
-          label: "My Enrolled Courses",
+          label: "Enrolled Courses",
           value: dashboard.enrolledCoursesCount.toLocaleString(),
-          helper:
-            dashboard.completedCoursesCount > 0
-              ? `${dashboard.completedCoursesCount} completed`
-              : "Active semester courses",
+          helper: "Active semester registrations",
           icon: BookOpen,
           accent: "bg-indigo-50 text-indigo-600 ring-indigo-100",
+        },
+        {
+          label: "Completed Courses",
+          value: dashboard.completedCoursesCount.toLocaleString(),
+          helper: "Finished academic courses",
+          icon: CheckCircle2,
+          accent: "bg-emerald-50 text-emerald-600 ring-emerald-100",
         },
         {
           label: "Total Credits",
@@ -99,15 +121,6 @@ export function StudentDashboardView() {
           helper: "Out of 4.00 academic scale",
           icon: Award,
           accent: "bg-amber-50 text-amber-600 ring-amber-100",
-        },
-        {
-          label: "Total Paid",
-          value: formatCurrency(dashboard.totalPaid),
-          helper: `${dashboard.paymentsCount} ${
-            dashboard.paymentsCount === 1 ? "payment receipt" : "payment receipts"
-          }`,
-          icon: DollarSign,
-          accent: "bg-emerald-50 text-emerald-600 ring-emerald-100",
         },
       ]
     : [];
@@ -202,13 +215,6 @@ export function StudentDashboardView() {
                   Browse Courses
                   <ArrowUpRight className="h-3.5 w-3.5" />
                 </Link>
-                <Link
-                  href="/payments"
-                  className="btn-modern glass-dark inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-semibold text-white hover:bg-white/20"
-                >
-                  <Receipt className="h-4 w-4" />
-                  My Receipts
-                </Link>
               </div>
             </div>
           </section>
@@ -250,8 +256,7 @@ export function StudentDashboardView() {
                   My Enrolled Courses
                 </h2>
                 <p className="mt-0.5 text-xs text-slate-500">
-                  Your current and completed course registrations with payment
-                  confirmations
+                  Your current and completed course registrations with grades
                 </p>
               </div>
               <span className="rounded-lg bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700">
@@ -266,22 +271,20 @@ export function StudentDashboardView() {
                   You have not enrolled in any courses yet.
                 </p>
                 <p className="mt-1 text-xs text-slate-500">
-                  Choose an open course below to pay the fee and enroll
-                  instantly.
+                  Choose an open course below to enroll instantly.
                 </p>
               </div>
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[760px] border-collapse text-left text-sm">
+                <table className="w-full min-w-[680px] border-collapse text-left text-sm">
                   <thead>
                     <tr className="border-b border-slate-100 bg-slate-50/70 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                      <th className="px-6 py-3">Course</th>
+                      <th className="px-6 py-3">Code</th>
+                      <th className="px-4 py-3">Course</th>
                       <th className="px-4 py-3">Instructor</th>
-                      <th className="px-4 py-3">Semester</th>
                       <th className="px-4 py-3">Credits</th>
                       <th className="px-4 py-3">Status</th>
-                      <th className="px-4 py-3">Grade</th>
-                      <th className="px-6 py-3 text-right">Payment Receipt</th>
+                      <th className="px-6 py-3 text-right">Grade</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
@@ -291,20 +294,20 @@ export function StudentDashboardView() {
                         className="transition-colors hover:bg-slate-50/80"
                       >
                         <td className="px-6 py-3.5">
-                          <div className="flex items-center gap-2">
-                            <span className="rounded-md bg-indigo-50 px-2 py-0.5 font-mono text-xs font-bold text-indigo-700">
-                              {enrollment.courseCode}
-                            </span>
-                            <span className="font-semibold text-slate-900">
-                              {enrollment.courseTitle}
-                            </span>
-                          </div>
+                          <span className="rounded-md bg-indigo-50 px-2 py-0.5 font-mono text-xs font-bold text-indigo-700">
+                            {enrollment.courseCode}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3.5">
+                          <p className="font-semibold text-slate-900">
+                            {enrollment.courseTitle}
+                          </p>
+                          <p className="text-xs text-slate-500">
+                            {enrollment.semester}
+                          </p>
                         </td>
                         <td className="px-4 py-3.5 text-slate-700">
                           {enrollment.instructorName}
-                        </td>
-                        <td className="px-4 py-3.5 text-xs text-slate-600">
-                          {enrollment.semester}
                         </td>
                         <td className="px-4 py-3.5 font-semibold text-slate-700">
                           {enrollment.credits}
@@ -312,16 +315,10 @@ export function StudentDashboardView() {
                         <td className="px-4 py-3.5">
                           <EnrollmentStatusBadge status={enrollment.status} />
                         </td>
-                        <td className="px-4 py-3.5">
+                        <td className="px-6 py-3.5 text-right">
                           <span className="inline-flex min-w-[2.25rem] items-center justify-center rounded-lg bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-700">
                             {enrollment.grade || "—"}
                           </span>
-                        </td>
-                        <td className="px-6 py-3.5 text-right">
-                          <PaymentStatusBadge
-                            status={enrollment.paymentStatus}
-                            reference={enrollment.transactionReference}
-                          />
                         </td>
                       </tr>
                     ))}
@@ -331,16 +328,15 @@ export function StudentDashboardView() {
             )}
           </section>
 
-          {/* Available Courses to Enroll */}
+          {/* Available Courses */}
           <section className="glass-panel rounded-2xl p-6">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 className="font-display text-base font-bold text-slate-900">
-                  Available Courses to Enroll
+                  Available Courses
                 </h2>
                 <p className="mt-0.5 text-xs text-slate-500">
-                  Open courses you can join right now with instant tuition
-                  checkout
+                  Open courses you can join right now with one-click enrollment
                 </p>
               </div>
               <Link
@@ -363,6 +359,7 @@ export function StudentDashboardView() {
                     course.maxCapacity - course.enrolledCount
                   );
                   const isFull = seatsLeft === 0;
+                  const isEnrolling = Boolean(enrollingIds[course.id]);
 
                   return (
                     <article
@@ -370,17 +367,12 @@ export function StudentDashboardView() {
                       className="flex flex-col justify-between rounded-2xl border border-slate-200/90 bg-slate-50/40 p-4 transition-all hover:border-indigo-200 hover:bg-white hover:shadow-card"
                     >
                       <div>
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="flex items-center gap-2">
-                            <span className="rounded-lg bg-indigo-50 px-2.5 py-1 font-mono text-xs font-bold text-indigo-700">
-                              {course.courseCode}
-                            </span>
-                            <span className="rounded-lg bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">
-                              {course.credits} cr
-                            </span>
-                          </div>
-                          <span className="rounded-lg bg-emerald-50 px-2.5 py-1 font-display text-sm font-bold text-emerald-700 ring-1 ring-inset ring-emerald-200">
-                            {formatCurrency(course.fee)}
+                        <div className="flex items-center gap-2">
+                          <span className="rounded-lg bg-indigo-50 px-2.5 py-1 font-mono text-xs font-bold text-indigo-700">
+                            {course.courseCode}
+                          </span>
+                          <span className="rounded-lg bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">
+                            {course.credits} cr
                           </span>
                         </div>
 
@@ -424,11 +416,21 @@ export function StudentDashboardView() {
                         ) : (
                           <button
                             type="button"
-                            onClick={() => setCheckoutCourse(course)}
-                            className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-indigo-700"
+                            disabled={isEnrolling}
+                            onClick={() => handleSelfEnroll(course)}
+                            className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
                           >
-                            <CreditCard className="h-3.5 w-3.5" />
-                            Pay &amp; Enroll ({formatCurrency(course.fee)})
+                            {isEnrolling ? (
+                              <>
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                Enrolling…
+                              </>
+                            ) : (
+                              <>
+                                <Plus className="h-3.5 w-3.5" />
+                                Enroll
+                              </>
+                            )}
                           </button>
                         )}
                       </div>
@@ -438,84 +440,8 @@ export function StudentDashboardView() {
               </div>
             )}
           </section>
-
-          {/* My Recent Payments */}
-          <section className="overflow-hidden glass-panel rounded-2xl">
-            <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
-              <div>
-                <h2 className="font-display text-base font-bold text-slate-900">
-                  My Recent Payments
-                </h2>
-                <p className="mt-0.5 text-xs text-slate-500">
-                  Latest tuition receipts and payment references
-                </p>
-              </div>
-              <Link
-                href="/payments"
-                className="text-xs font-semibold text-indigo-600 transition-colors hover:text-indigo-700"
-              >
-                All receipts →
-              </Link>
-            </div>
-
-            {dashboard.recentPayments.length === 0 ? (
-              <div className="px-6 py-8 text-center text-sm text-slate-500">
-                No payment receipts yet.
-              </div>
-            ) : (
-              <div className="divide-y divide-slate-100">
-                {dashboard.recentPayments.map((payment) => (
-                  <div
-                    key={payment.id}
-                    className="flex flex-col justify-between gap-3 px-6 py-3.5 transition-colors hover:bg-slate-50/80 sm:flex-row sm:items-center"
-                  >
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="rounded-md bg-indigo-50 px-2 py-0.5 font-mono text-xs font-bold text-indigo-700">
-                          {payment.courseCode}
-                        </span>
-                        <span className="truncate text-sm font-semibold text-slate-900">
-                          {payment.courseTitle}
-                        </span>
-                      </div>
-                      <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
-                        <span>
-                          {formatPaymentMethod(payment.paymentMethod)}
-                          {payment.cardLast4 && (
-                            <span className="ml-1 font-mono text-slate-700">
-                              •••• {payment.cardLast4}
-                            </span>
-                          )}
-                        </span>
-                        <span className="font-mono text-slate-600">
-                          {payment.transactionReference}
-                        </span>
-                        <span>{formatDate(payment.paidAt)}</span>
-                      </div>
-                    </div>
-
-                    <div className="flex shrink-0 items-center gap-3">
-                      <span className="font-display text-sm font-bold text-slate-900">
-                        {formatCurrency(payment.amount, payment.currency)}
-                      </span>
-                      <PaymentStatusBadge status={payment.status} />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </section>
         </div>
       ) : null}
-
-      <PaymentEnrollModal
-        course={checkoutCourse}
-        open={Boolean(checkoutCourse)}
-        onClose={() => setCheckoutCourse(null)}
-        onSuccess={() => {
-          void fetchStudentDashboard();
-        }}
-      />
     </AppShell>
   );
 }

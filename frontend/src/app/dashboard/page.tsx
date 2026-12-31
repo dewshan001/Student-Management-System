@@ -7,8 +7,6 @@ import {
   Award,
   BookOpen,
   ClipboardList,
-  CreditCard,
-  DollarSign,
   FolderOpen,
   RefreshCw,
   ShieldCheck,
@@ -17,7 +15,6 @@ import {
 } from "lucide-react";
 import api, { extractApiError } from "@/lib/api";
 import {
-  formatCurrency,
   formatDate,
   formatGpa,
   getCapacityBarColor,
@@ -107,26 +104,8 @@ function StaffDashboardContent() {
             icon: Award,
             accent: "bg-amber-50 text-amber-600 ring-amber-100",
           },
-          {
-            label: "Course Revenue",
-            value: formatCurrency(stats.totalRevenue),
-            helper: `${stats.totalPayments} paid ${
-              stats.totalPayments === 1 ? "transaction" : "transactions"
-            }`,
-            icon: DollarSign,
-            accent: "bg-emerald-50 text-emerald-600 ring-emerald-100",
-          },
         ]
       : [
-          {
-            label: "Total Revenue",
-            value: formatCurrency(stats.totalRevenue),
-            helper: `${stats.totalPayments} completed ${
-              stats.totalPayments === 1 ? "payment" : "payments"
-            }`,
-            icon: DollarSign,
-            accent: "bg-emerald-50 text-emerald-600 ring-emerald-100",
-          },
           {
             label: "Total Students",
             value: stats.totalStudents.toLocaleString(),
@@ -190,7 +169,7 @@ function StaffDashboardContent() {
           ? "Showing metrics for your assigned courses and enrolled students."
           : `Welcome back, ${
               user?.fullName ?? "Admin"
-            }. Here is the live system-wide snapshot of students, courses, enrollments, and tuition revenue.`
+            }. Here is the live system-wide snapshot of students, courses, and enrollments.`
       }
       headerAction={
         <button
@@ -224,14 +203,6 @@ function StaffDashboardContent() {
           {isInstructor ? "My Courses" : "Manage Courses"}
           <ArrowUpRight className="h-3.5 w-3.5" />
         </Link>
-        <Link
-          href="/payments"
-          className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 shadow-sm transition-colors hover:border-indigo-200 hover:bg-indigo-50/40 hover:text-indigo-700"
-        >
-          <CreditCard className="h-3.5 w-3.5" />
-          {isInstructor ? "Course Payments" : "Payments & Revenue"}
-          <ArrowUpRight className="h-3.5 w-3.5" />
-        </Link>
         {isAdmin && (
           <Link
             href="/users"
@@ -252,8 +223,12 @@ function StaffDashboardContent() {
 
       {loading && !stats ? (
         <div className="space-y-6">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            {Array.from({ length: isInstructor ? 5 : 7 }).map((_, idx) => (
+          <div
+            className={`grid grid-cols-1 gap-4 sm:grid-cols-2 ${
+              isInstructor ? "xl:grid-cols-4" : "lg:grid-cols-3"
+            }`}
+          >
+            {Array.from({ length: isInstructor ? 4 : 6 }).map((_, idx) => (
               <div
                 key={idx}
                 className="rounded-2xl border border-slate-200 bg-white p-5 shadow-card"
@@ -278,9 +253,7 @@ function StaffDashboardContent() {
           {/* KPI Cards */}
           <StaggerContainer
             className={`grid grid-cols-1 gap-4 sm:grid-cols-2 ${
-              isInstructor
-                ? "lg:grid-cols-3 xl:grid-cols-5"
-                : "lg:grid-cols-3 xl:grid-cols-4"
+              isInstructor ? "xl:grid-cols-4" : "lg:grid-cols-3"
             }`}
           >
             {kpiCards.map((card, idx) => {

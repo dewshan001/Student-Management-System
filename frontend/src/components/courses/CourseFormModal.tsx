@@ -30,7 +30,6 @@ interface CourseFormState {
   instructorUserId: string;
   semester: string;
   maxCapacity: string;
-  fee: string;
   status: CourseStatus;
 }
 
@@ -45,7 +44,6 @@ const getInitialState = (course: CourseDto | null): CourseFormState => ({
     course?.instructorUserId != null ? String(course.instructorUserId) : "",
   semester: course?.semester ?? "Fall 2026",
   maxCapacity: course ? String(course.maxCapacity) : "30",
-  fee: course != null ? Number(course.fee ?? 0).toFixed(2) : "250.00",
   status: course?.status ?? "OPEN",
 });
 
@@ -160,16 +158,6 @@ export function CourseFormModal({
       errors.maxCapacity =
         "Max capacity must be a whole number between 1 and 500.";
     }
-    const trimmedFee = form.fee.trim();
-    const feeNum = Number(trimmedFee);
-    if (
-      trimmedFee === "" ||
-      Number.isNaN(feeNum) ||
-      feeNum < 0 ||
-      !/^\d+(\.\d{1,2})?$/.test(trimmedFee)
-    ) {
-      errors.fee = "Course fee must be 0 or greater (up to 2 decimal places).";
-    }
     return errors;
   };
 
@@ -195,7 +183,6 @@ export function CourseFormModal({
         : null,
       semester: form.semester.trim(),
       maxCapacity: Number(form.maxCapacity),
-      fee: Number(Number(form.fee).toFixed(2)),
       status: form.status,
     };
 
@@ -242,7 +229,7 @@ export function CourseFormModal({
       subtitle={
         isEdit
           ? `Updating ${course?.courseCode}`
-          : "Define course syllabus metadata, fee, instructor assignment, and seat limits."
+          : "Define course syllabus metadata, instructor assignment, and seat limits."
       }
       maxWidthClass="max-w-2xl"
       footer={
@@ -454,81 +441,48 @@ export function CourseFormModal({
 
           <div>
             <label
-              htmlFor="courseFee"
+              htmlFor="credits"
               className="block text-xs font-semibold uppercase tracking-wide text-slate-600"
             >
-              Course Fee (USD) <span className="text-rose-500">*</span>
+              Credits <span className="text-rose-500">*</span>
             </label>
-            <div className="relative mt-1">
-              <span className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-sm font-semibold text-slate-400">
-                $
-              </span>
-              <input
-                id="courseFee"
-                type="number"
-                min={0}
-                step="0.01"
-                placeholder="250.00"
-                value={form.fee}
-                onChange={(e) => setField("fee", e.target.value)}
-                className={`block w-full rounded-xl border bg-white py-2 pl-8 pr-3.5 text-sm text-slate-900 placeholder:text-slate-400 transition-colors focus:outline-none focus:ring-2 ${
-                  fieldErrors.fee
-                    ? "border-rose-300 focus:border-rose-400 focus:ring-rose-200"
-                    : "border-slate-200 focus:border-indigo-500 focus:ring-indigo-100"
-                }`}
-              />
-            </div>
-            {fieldErrors.fee && (
-              <p className="mt-1 text-xs text-rose-600">{fieldErrors.fee}</p>
+            <input
+              id="credits"
+              type="number"
+              min={1}
+              max={12}
+              value={form.credits}
+              onChange={(e) => setField("credits", e.target.value)}
+              className={inputClass("credits")}
+            />
+            {fieldErrors.credits && (
+              <p className="mt-1 text-xs text-rose-600">
+                {fieldErrors.credits}
+              </p>
             )}
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label
-                htmlFor="credits"
-                className="block text-xs font-semibold uppercase tracking-wide text-slate-600"
-              >
-                Credits <span className="text-rose-500">*</span>
-              </label>
-              <input
-                id="credits"
-                type="number"
-                min={1}
-                max={12}
-                value={form.credits}
-                onChange={(e) => setField("credits", e.target.value)}
-                className={inputClass("credits")}
-              />
-              {fieldErrors.credits && (
-                <p className="mt-1 text-xs text-rose-600">
-                  {fieldErrors.credits}
-                </p>
-              )}
-            </div>
-
-            <div>
-              <label
-                htmlFor="maxCapacity"
-                className="block text-xs font-semibold uppercase tracking-wide text-slate-600"
-              >
-                Capacity <span className="text-rose-500">*</span>
-              </label>
-              <input
-                id="maxCapacity"
-                type="number"
-                min={1}
-                max={500}
-                value={form.maxCapacity}
-                onChange={(e) => setField("maxCapacity", e.target.value)}
-                className={inputClass("maxCapacity")}
-              />
-              {fieldErrors.maxCapacity && (
-                <p className="mt-1 text-xs text-rose-600">
-                  {fieldErrors.maxCapacity}
-                </p>
-              )}
-            </div>
+          <div>
+            <label
+              htmlFor="maxCapacity"
+              className="block text-xs font-semibold uppercase tracking-wide text-slate-600"
+            >
+              Capacity <span className="text-rose-500">*</span>
+            </label>
+            <input
+              id="maxCapacity"
+              type="number"
+              min={1}
+              max={500}
+              value={form.maxCapacity}
+              onChange={(e) => setField("maxCapacity", e.target.value)}
+              className={inputClass("maxCapacity")}
+            />
+            {fieldErrors.maxCapacity && (
+              <p className="mt-1 text-xs text-rose-600">
+                {fieldErrors.maxCapacity}
+              </p>
+            )}
           </div>
 
           <div className="sm:col-span-2">

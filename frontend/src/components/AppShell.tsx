@@ -6,7 +6,6 @@ import { usePathname } from "next/navigation";
 import { AnimatePresence, m } from "motion/react";
 import {
   BookOpen,
-  CreditCard,
   GraduationCap,
   Home,
   LayoutDashboard,
@@ -34,7 +33,6 @@ function getNavItemsForRole(role?: UserRole): NavItem[] {
     return [
       { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
       { label: "Courses", href: "/courses", icon: BookOpen },
-      { label: "Payments", href: "/payments", icon: CreditCard },
     ];
   }
 
@@ -43,7 +41,6 @@ function getNavItemsForRole(role?: UserRole): NavItem[] {
       { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
       { label: "My Students", href: "/students", icon: Users },
       { label: "Courses", href: "/courses", icon: BookOpen },
-      { label: "Payments", href: "/payments", icon: CreditCard },
     ];
   }
 
@@ -52,7 +49,6 @@ function getNavItemsForRole(role?: UserRole): NavItem[] {
       { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
       { label: "Students", href: "/students", icon: Users },
       { label: "Courses", href: "/courses", icon: BookOpen },
-      { label: "Payments", href: "/payments", icon: CreditCard },
       { label: "Users", href: "/users", icon: ShieldCheck },
     ];
   }
@@ -94,10 +90,10 @@ export function AppShell({
 
   const roleSummary =
     user?.role === "ADMIN"
-      ? "Full system administration, course setup, revenue, and RBAC control."
+      ? "Full system administration, course setup, and role-based access."
       : user?.role === "INSTRUCTOR"
         ? "Manage your assigned courses, enrolled students, and academic grades."
-        : "Track enrolled courses, pay course fees, and view payment receipts.";
+        : "Browse available courses, enroll directly, and track your GPA and grades.";
 
   const renderSidebarContent = (idPrefix: string) => (
     <div className="flex h-full flex-col">
@@ -111,10 +107,10 @@ export function AppShell({
           </div>
           <div className="leading-tight">
             <span className="block font-display text-sm font-bold tracking-tight text-slate-900 dark:text-white">
-              ScholarOS
+              SMS Portal
             </span>
             <span className="block text-[11px] font-medium text-slate-500 dark:text-slate-400">
-              Student Enroll System
+              Student Management System
             </span>
           </div>
         </Link>

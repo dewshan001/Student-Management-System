@@ -10,16 +10,13 @@ import {
   MapPin,
   Phone,
   Plus,
-  Receipt,
   Trash2,
 } from "lucide-react";
 import api, { extractApiError } from "@/lib/api";
 import {
   ENROLLMENT_STATUSES,
-  formatCurrency,
   formatDate,
   formatGpa,
-  formatPaymentMethod,
   GRADE_OPTIONS,
 } from "@/lib/format";
 import { useAuth } from "@/context/AuthContext";
@@ -27,7 +24,6 @@ import { useToast } from "@/context/ToastContext";
 import { Modal } from "@/components/ui/Modal";
 import {
   EnrollmentStatusBadge,
-  PaymentStatusBadge,
   StudentStatusBadge,
 } from "@/components/ui/Badge";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
@@ -339,8 +335,8 @@ export function StudentDetailModal({
                     return (
                       <option key={course.id} value={course.id} disabled={full}>
                         {course.courseCode} — {course.title} (
-                        {formatCurrency(course.fee)} · {course.enrolledCount}/
-                        {course.maxCapacity} seats{full ? ", Full" : ""})
+                        {course.enrolledCount}/{course.maxCapacity} seats
+                        {full ? ", Full" : ""})
                       </option>
                     );
                   })}
@@ -413,10 +409,6 @@ export function StudentDetailModal({
                         </div>
                         <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-slate-500">
                           <span>Enrolled {formatDate(enrollment.enrolledAt)}</span>
-                          <PaymentStatusBadge
-                            status={enrollment.paymentStatus}
-                            reference={enrollment.transactionReference}
-                          />
                         </div>
                       </div>
 
@@ -505,67 +497,6 @@ export function StudentDetailModal({
                     </div>
                   );
                 })}
-              </div>
-            )}
-          </div>
-
-          {/* Payment Receipts History */}
-          <div>
-            <div className="mb-3 flex items-center justify-between">
-              <h3 className="flex items-center gap-2 font-display text-sm font-semibold text-slate-900">
-                <Receipt className="h-4 w-4 text-emerald-600" />
-                {isInstructor ? "Course Payments" : "Payment History"}
-              </h3>
-              <span className="text-xs text-slate-500">
-                {detail.payments?.length ?? 0}{" "}
-                {(detail.payments?.length ?? 0) === 1 ? "receipt" : "receipts"}
-              </span>
-            </div>
-
-            {!detail.payments || detail.payments.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/50 px-4 py-6 text-center text-sm text-slate-500">
-                No payment records on file for this student.
-              </div>
-            ) : (
-              <div className="space-y-2">
-                {detail.payments.map((payment) => (
-                  <div
-                    key={payment.id}
-                    className="flex flex-col justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-3 sm:flex-row sm:items-center"
-                  >
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="rounded-md bg-indigo-50 px-2 py-0.5 font-mono text-xs font-semibold text-indigo-700">
-                          {payment.courseCode}
-                        </span>
-                        <span className="truncate text-sm font-semibold text-slate-900">
-                          {payment.courseTitle}
-                        </span>
-                      </div>
-                      <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
-                        <span className="font-mono text-slate-700">
-                          {payment.transactionReference}
-                        </span>
-                        <span>
-                          {formatPaymentMethod(payment.paymentMethod)}
-                          {payment.cardLast4 && (
-                            <span className="ml-1 font-mono text-slate-700">
-                              •••• {payment.cardLast4}
-                            </span>
-                          )}
-                        </span>
-                        <span>{formatDate(payment.paidAt)}</span>
-                      </div>
-                    </div>
-
-                    <div className="flex shrink-0 items-center gap-2.5">
-                      <span className="font-display text-sm font-bold text-slate-900">
-                        {formatCurrency(payment.amount, payment.currency)}
-                      </span>
-                      <PaymentStatusBadge status={payment.status} />
-                    </div>
-                  </div>
-                ))}
               </div>
             )}
           </div>

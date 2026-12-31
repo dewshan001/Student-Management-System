@@ -6,12 +6,6 @@ export type CourseStatus = "OPEN" | "CLOSED" | "ARCHIVED";
 
 export type EnrollmentStatus = "ENROLLED" | "COMPLETED" | "DROPPED";
 
-export type PaymentMethod = "CARD" | "BANK_TRANSFER" | "ONLINE_WALLET";
-
-export type PaymentStatus = "PAID" | "FAILED" | "REFUNDED";
-
-export type EnrollmentPaymentStatus = "PAID" | "WAIVED" | "PENDING";
-
 export type DashboardScope = "ADMIN" | "INSTRUCTOR";
 
 export interface HealthResponse {
@@ -73,32 +67,6 @@ export interface PageResponse<T> {
   last: boolean;
 }
 
-export interface PaymentDto {
-  id: number;
-  studentId: number;
-  studentCode: string;
-  studentName: string;
-  courseId: number;
-  courseCode: string;
-  courseTitle: string;
-  amount: number;
-  currency: string;
-  paymentMethod: PaymentMethod;
-  cardLast4: string | null;
-  cardHolderName: string | null;
-  transactionReference: string;
-  status: PaymentStatus;
-  paidAt: string;
-}
-
-export interface PayAndEnrollRequest {
-  courseId: number;
-  studentId?: number | null;
-  paymentMethod: PaymentMethod;
-  cardHolderName?: string | null;
-  cardNumber?: string | null;
-}
-
 export interface EnrollmentDto {
   id: number;
   studentId: number;
@@ -110,19 +78,13 @@ export interface EnrollmentDto {
   instructorName: string;
   credits: number;
   semester: string;
-  courseFee: number;
   grade: string | null;
   status: EnrollmentStatus;
-  paymentStatus: EnrollmentPaymentStatus;
-  paymentId: number | null;
-  transactionReference: string | null;
-  paidAmount: number | null;
   enrolledAt: string;
 }
 
-export interface PayAndEnrollResponse {
-  payment: PaymentDto;
-  enrollment: EnrollmentDto;
+export interface SelfEnrollRequest {
+  courseId: number;
 }
 
 export interface StudentDto {
@@ -156,7 +118,6 @@ export interface StudentProfileSummaryDto {
 
 export interface StudentDetailDto extends StudentDto {
   enrollments: EnrollmentDto[];
-  payments: PaymentDto[];
 }
 
 export interface StudentPayload {
@@ -183,12 +144,10 @@ export interface CourseDto {
   instructorUserId: number | null;
   semester: string;
   maxCapacity: number;
-  fee: number;
   enrolledCount: number;
   status: CourseStatus;
   enrolledByCurrentUser: boolean;
   currentUserEnrollmentStatus: EnrollmentStatus | null;
-  currentUserPaymentStatus: EnrollmentPaymentStatus | null;
   taughtByCurrentUser: boolean;
   createdAt: string;
   updatedAt: string;
@@ -208,7 +167,6 @@ export interface CourseRequest {
   instructorUserId?: number | null;
   semester: string;
   maxCapacity: number;
-  fee?: number;
   status?: CourseStatus;
 }
 
@@ -255,8 +213,6 @@ export interface DashboardStatsDto {
   openCourses: number;
   totalEnrollments: number;
   averageGpa: number;
-  totalRevenue: number;
-  totalPayments: number;
   studentsByStatus: Record<StudentStatus, number>;
   topCourses: TopCourseDto[];
   recentStudents: RecentStudentDto[];
@@ -267,9 +223,6 @@ export interface StudentDashboardDto {
   enrolledCoursesCount: number;
   completedCoursesCount: number;
   totalCredits: number;
-  totalPaid: number;
-  paymentsCount: number;
   enrollments: EnrollmentDto[];
   availableCourses: CourseDto[];
-  recentPayments: PaymentDto[];
 }
