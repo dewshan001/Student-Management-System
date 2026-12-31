@@ -1,0 +1,1567 @@
+{
+  "info": {
+    "_postman_id": "a4f92c10-8e3b-4c71-b62d-91d4f0a8e312",
+    "name": "Student Management System API",
+    "description": "Production-grade Postman Collection (v2.1.0) for the Student Management System (Spring Boot + Supabase PostgreSQL + JWT RBAC). Matches docs/API_CONTRACT.md 100%.\n\nQuick Start:\n1. Import this collection and Student_Management_System.postman_environment.json.\n2. Select the 'Student Management System - Local' environment.\n3. Run requests sequentially via Collection Runner, or start with '02 - Authentication -> Login as Admin' to populate {{jwt_token}}.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{jwt_token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "created_student_code",
+      "value": "STU-2026-901",
+      "type": "string"
+    },
+    {
+      "key": "created_student_email",
+      "value": "kavin.perera@student.edu",
+      "type": "string"
+    },
+    {
+      "key": "created_course_code",
+      "value": "SE401",
+      "type": "string"
+    },
+    {
+      "key": "student_deleted",
+      "value": "false",
+      "type": "string"
+    },
+    {
+      "key": "course_deleted",
+      "value": "false",
+      "type": "string"
+    },
+    {
+      "key": "dup_student_id",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "dup_course_id",
+      "value": "1",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "01 - Health",
+      "description": "Public health check endpoint for uptime monitoring and Render/Railway probes.",
+      "item": [
+        {
+          "name": "Health Check",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Response body confirms service is UP', function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.status).to.eql('UP');",
+                  "    pm.expect(data.service).to.be.a('string').and.not.empty;",
+                  "    pm.expect(data.timestamp).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/health",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "health"
+              ]
+            },
+            "description": "Verifies that the Spring Boot backend is running and reachable."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "02 - Authentication",
+      "description": "User registration, role-specific JWT login (auto-saving tokens to environment variables), and current user verification.",
+      "item": [
+        {
+          "name": "Register New User",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 201 Created', function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "",
+                  "pm.test('Returns valid AuthResponse with JWT and user details', function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.token).to.be.a('string').and.not.empty;",
+                  "    pm.expect(data.tokenType).to.eql('Bearer');",
+                  "    pm.expect(data.expiresInMs).to.be.a('number').and.above(0);",
+                  "    pm.expect(data.user).to.be.an('object');",
+                  "    pm.expect(data.user.id).to.be.a('number');",
+                  "    pm.expect(data.user.role).to.eql('STUDENT');",
+                  "    pm.expect(data.user.active).to.eql(true);",
+                  "    pm.environment.set('user_id', String(data.user.id));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Jane Doe\",\n  \"email\": \"jane.doe.{{$timestamp}}@university.edu\",\n  \"password\": \"Password123!\",\n  \"role\": \"STUDENT\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/auth/register",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "register"
+              ]
+            },
+            "description": "Registers a new STUDENT account using a unique timestamped email and saves the created user's ID to {{user_id}} for Admin RBAC tests."
+          },
+          "response": []
+        },
+        {
+          "name": "Login as Admin",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Admin login returns JWT and saves jwt_token', function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.token).to.be.a('string').and.not.empty;",
+                  "    pm.expect(data.tokenType).to.eql('Bearer');",
+                  "    pm.expect(data.user.email).to.eql('admin@sms.edu');",
+                  "    pm.expect(data.user.role).to.eql('ADMIN');",
+                  "    pm.environment.set('jwt_token', data.token);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@sms.edu\",\n  \"password\": \"Admin@123\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/auth/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Authenticates with the seeded Admin account and auto-saves the JWT into {{jwt_token}}."
+          },
+          "response": []
+        },
+        {
+          "name": "Login as Instructor",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Instructor login returns JWT and saves instructor_token', function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.token).to.be.a('string').and.not.empty;",
+                  "    pm.expect(data.user.email).to.eql('instructor@sms.edu');",
+                  "    pm.expect(data.user.role).to.eql('INSTRUCTOR');",
+                  "    pm.environment.set('instructor_token', data.token);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"instructor@sms.edu\",\n  \"password\": \"Instructor@123\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/auth/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Authenticates with the seeded Instructor account and saves the JWT into {{instructor_token}}."
+          },
+          "response": []
+        },
+        {
+          "name": "Login as Student",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Student login returns JWT and saves student_token', function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.token).to.be.a('string').and.not.empty;",
+                  "    pm.expect(data.user.email).to.eql('student@sms.edu');",
+                  "    pm.expect(data.user.role).to.eql('STUDENT');",
+                  "    pm.environment.set('student_token', data.token);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"student@sms.edu\",\n  \"password\": \"Student@123\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/auth/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Authenticates with the seeded Student account and saves the JWT into {{student_token}} for RBAC 403 verification."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Current User (Me)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Returns authenticated Admin UserDto', function () {",
+                  "    const user = pm.response.json();",
+                  "    pm.expect(user.id).to.be.a('number');",
+                  "    pm.expect(user.email).to.eql('admin@sms.edu');",
+                  "    pm.expect(user.role).to.eql('ADMIN');",
+                  "    pm.expect(user.active).to.eql(true);",
+                  "    pm.expect(user).to.not.have.property('passwordHash');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/auth/me",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "me"
+              ]
+            },
+            "description": "Returns the currently authenticated user profile using {{jwt_token}}."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "03 - Dashboard",
+      "description": "Aggregated academic KPIs, status breakdowns, top courses, and recent student records.",
+      "item": [
+        {
+          "name": "Get Dashboard Stats",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Returns complete DashboardStats payload', function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.totalStudents).to.be.a('number');",
+                  "    pm.expect(data.activeStudents).to.be.a('number');",
+                  "    pm.expect(data.totalCourses).to.be.a('number');",
+                  "    pm.expect(data.openCourses).to.be.a('number');",
+                  "    pm.expect(data.totalEnrollments).to.be.a('number');",
+                  "    pm.expect(data.studentsByStatus).to.be.an('object');",
+                  "    pm.expect(data.topCourses).to.be.an('array');",
+                  "    pm.expect(data.recentStudents).to.be.an('array');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/dashboard/stats",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "dashboard",
+                "stats"
+              ]
+            },
+            "description": "Fetches real-time KPI counts, GPA average, status distribution, top courses, and recent students."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "04 - Students",
+      "description": "Full CRUD lifecycle for student records including search, status filtering, pagination, and detail retrieval.",
+      "item": [
+        {
+          "name": "List / Search / Filter Students",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Returns standard paginated envelope', function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.content).to.be.an('array');",
+                  "    pm.expect(data.page).to.eql(0);",
+                  "    pm.expect(data.size).to.eql(10);",
+                  "    pm.expect(data.totalElements).to.be.a('number');",
+                  "    pm.expect(data.totalPages).to.be.a('number');",
+                  "    pm.expect(data.first).to.be.a('boolean');",
+                  "    pm.expect(data.last).to.be.a('boolean');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/students?search=&status=ACTIVE&page=0&size=10&sortBy=id&sortDir=desc",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "students"
+              ],
+              "query": [
+                {
+                  "key": "search",
+                  "value": ""
+                },
+                {
+                  "key": "status",
+                  "value": "ACTIVE"
+                },
+                {
+                  "key": "page",
+                  "value": "0"
+                },
+                {
+                  "key": "size",
+                  "value": "10"
+                },
+                {
+                  "key": "sortBy",
+                  "value": "id"
+                },
+                {
+                  "key": "sortDir",
+                  "value": "desc"
+                }
+              ]
+            },
+            "description": "Lists paginated students with optional search, status filter, and sorting."
+          },
+          "response": []
+        },
+        {
+          "name": "Create Student",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const suffix = String(Date.now()).slice(-6);",
+                  "pm.collectionVariables.set('created_student_code', 'STU-2026-' + suffix);",
+                  "pm.collectionVariables.set('created_student_email', 'kavin.perera.' + suffix + '@student.edu');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 201 Created', function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "",
+                  "pm.test('Student is created and student_id is saved', function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.id).to.be.a('number');",
+                  "    pm.expect(data.studentCode).to.eql(pm.collectionVariables.get('created_student_code'));",
+                  "    pm.expect(data.firstName).to.eql('Kavin');",
+                  "    pm.expect(data.lastName).to.eql('Perera');",
+                  "    pm.expect(data.status).to.eql('ACTIVE');",
+                  "    pm.environment.set('student_id', String(data.id));",
+                  "    pm.collectionVariables.set('student_deleted', 'false');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"studentCode\": \"{{created_student_code}}\",\n  \"firstName\": \"Kavin\",\n  \"lastName\": \"Perera\",\n  \"email\": \"{{created_student_email}}\",\n  \"phone\": \"+94 77 555 0199\",\n  \"dateOfBirth\": \"2003-08-21\",\n  \"address\": \"15 Horton Place, Colombo 07\",\n  \"enrollmentDate\": \"2026-09-01\",\n  \"status\": \"ACTIVE\",\n  \"gpa\": 3.78\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/students",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "students"
+              ]
+            },
+            "description": "Creates a new student with unique generated studentCode/email and auto-saves {{student_id}}."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Student by ID",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Returns Student detail including enrollments list', function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(String(data.id)).to.eql(pm.environment.get('student_id'));",
+                  "    pm.expect(data.enrollments).to.be.an('array');",
+                  "    pm.expect(data.enrolledCoursesCount).to.be.a('number');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/students/{{student_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "students",
+                "{{student_id}}"
+              ]
+            },
+            "description": "Fetches a single student record by {{student_id}}, including enrolled courses."
+          },
+          "response": []
+        },
+        {
+          "name": "Update Student",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Student fields are updated', function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(String(data.id)).to.eql(pm.environment.get('student_id'));",
+                  "    pm.expect(data.gpa).to.eql(3.92);",
+                  "    pm.expect(data.phone).to.eql('+94 71 888 4321');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"studentCode\": \"{{created_student_code}}\",\n  \"firstName\": \"Kavin\",\n  \"lastName\": \"Perera\",\n  \"email\": \"{{created_student_email}}\",\n  \"phone\": \"+94 71 888 4321\",\n  \"dateOfBirth\": \"2003-08-21\",\n  \"address\": \"28 Ward Place, Colombo 07\",\n  \"enrollmentDate\": \"2026-09-01\",\n  \"status\": \"ACTIVE\",\n  \"gpa\": 3.92\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/students/{{student_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "students",
+                "{{student_id}}"
+              ]
+            },
+            "description": "Updates phone, address, and GPA for {{student_id}}."
+          },
+          "response": []
+        },
+        {
+          "name": "Delete Student",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 204 No Content', function () {",
+                  "    pm.response.to.have.status(204);",
+                  "});",
+                  "pm.collectionVariables.set('student_deleted', 'true');"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/students/{{student_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "students",
+                "{{student_id}}"
+              ]
+            },
+            "description": "Deletes student {{student_id}} (ADMIN only)."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "05 - Courses",
+      "description": "Full CRUD lifecycle for courses (ADMIN write/delete, authenticated read).",
+      "item": [
+        {
+          "name": "List / Search / Filter Courses",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Returns paginated CourseDto envelope', function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.content).to.be.an('array');",
+                  "    pm.expect(data.page).to.eql(0);",
+                  "    pm.expect(data.size).to.eql(10);",
+                  "    pm.expect(data.totalElements).to.be.a('number');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/courses?search=&status=OPEN&department=&page=0&size=10&sortBy=id&sortDir=desc",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "courses"
+              ],
+              "query": [
+                {
+                  "key": "search",
+                  "value": ""
+                },
+                {
+                  "key": "status",
+                  "value": "OPEN"
+                },
+                {
+                  "key": "department",
+                  "value": ""
+                },
+                {
+                  "key": "page",
+                  "value": "0"
+                },
+                {
+                  "key": "size",
+                  "value": "10"
+                },
+                {
+                  "key": "sortBy",
+                  "value": "id"
+                },
+                {
+                  "key": "sortDir",
+                  "value": "desc"
+                }
+              ]
+            },
+            "description": "Lists paginated courses with search, status, and department query parameters."
+          },
+          "response": []
+        },
+        {
+          "name": "Create Course",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const suffix = String(Date.now()).slice(-4);",
+                  "pm.collectionVariables.set('created_course_code', 'SE' + suffix);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 201 Created', function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "",
+                  "pm.test('Course is created and course_id is saved', function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.id).to.be.a('number');",
+                  "    pm.expect(data.courseCode).to.eql(pm.collectionVariables.get('created_course_code'));",
+                  "    pm.expect(data.status).to.eql('OPEN');",
+                  "    pm.expect(data.maxCapacity).to.eql(35);",
+                  "    pm.environment.set('course_id', String(data.id));",
+                  "    pm.collectionVariables.set('course_deleted', 'false');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"courseCode\": \"{{created_course_code}}\",\n  \"title\": \"Cloud Native Engineering\",\n  \"description\": \"Spring Boot microservices, Docker containers, and PostgreSQL cloud operations.\",\n  \"credits\": 4,\n  \"department\": \"Software Engineering\",\n  \"instructorName\": \"Dr. Nimal Fernando\",\n  \"semester\": \"Fall 2026\",\n  \"maxCapacity\": 35,\n  \"status\": \"OPEN\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/courses",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "courses"
+              ]
+            },
+            "description": "Creates a new OPEN course (ADMIN only) and auto-saves {{course_id}}."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Course by ID",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Returns CourseDetailDto with enrollments array', function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(String(data.id)).to.eql(pm.environment.get('course_id'));",
+                  "    pm.expect(data.enrollments).to.be.an('array');",
+                  "    pm.expect(data.enrolledCount).to.be.a('number');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/courses/{{course_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "courses",
+                "{{course_id}}"
+              ]
+            },
+            "description": "Fetches detailed information and enrolled student roster for {{course_id}}."
+          },
+          "response": []
+        },
+        {
+          "name": "Update Course",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Course capacity and title updated', function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(String(data.id)).to.eql(pm.environment.get('course_id'));",
+                  "    pm.expect(data.maxCapacity).to.eql(40);",
+                  "    pm.expect(data.title).to.eql('Cloud Native & Distributed Systems');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"courseCode\": \"{{created_course_code}}\",\n  \"title\": \"Cloud Native & Distributed Systems\",\n  \"description\": \"Updated syllabus covering Spring Boot 3, Docker, Kubernetes basics, and PostgreSQL tuning.\",\n  \"credits\": 4,\n  \"department\": \"Software Engineering\",\n  \"instructorName\": \"Dr. Nimal Fernando\",\n  \"semester\": \"Fall 2026\",\n  \"maxCapacity\": 40,\n  \"status\": \"OPEN\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/courses/{{course_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "courses",
+                "{{course_id}}"
+              ]
+            },
+            "description": "Updates course title, description, and maxCapacity for {{course_id}} (ADMIN only)."
+          },
+          "response": []
+        },
+        {
+          "name": "Delete Course",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 204 No Content', function () {",
+                  "    pm.response.to.have.status(204);",
+                  "});",
+                  "pm.collectionVariables.set('course_deleted', 'true');"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/courses/{{course_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "courses",
+                "{{course_id}}"
+              ]
+            },
+            "description": "Deletes course {{course_id}} (ADMIN only)."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "06 - Enrollments",
+      "description": "Enroll students in OPEN courses, list enrollments, update grades/status, and drop enrollments.",
+      "item": [
+        {
+          "name": "Enroll Student",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Ensure valid student_id and course_id exist when running the entire collection sequentially after Delete Student / Delete Course",
+                  "const baseUrl = pm.environment.get('base_url');",
+                  "const token = pm.environment.get('jwt_token');",
+                  "const suffix = String(Date.now()).slice(-6);",
+                  "",
+                  "if (pm.collectionVariables.get('student_deleted') === 'true' || !pm.environment.get('student_id')) {",
+                  "    pm.sendRequest({",
+                  "        url: baseUrl + '/students',",
+                  "        method: 'POST',",
+                  "        header: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },",
+                  "        body: {",
+                  "            mode: 'raw',",
+                  "            raw: JSON.stringify({",
+                  "                studentCode: 'STU-ENR-' + suffix,",
+                  "                firstName: 'Nethmi',",
+                  "                lastName: 'Jayasinghe',",
+                  "                email: 'nethmi.j.' + suffix + '@student.edu',",
+                  "                enrollmentDate: '2026-09-01',",
+                  "                status: 'ACTIVE',",
+                  "                gpa: 3.65",
+                  "            })",
+                  "        }",
+                  "    }, function (err, res) {",
+                  "        if (!err && res && res.code === 201) {",
+                  "            pm.environment.set('student_id', String(res.json().id));",
+                  "            pm.collectionVariables.set('student_deleted', 'false');",
+                  "        }",
+                  "    });",
+                  "}",
+                  "",
+                  "if (pm.collectionVariables.get('course_deleted') === 'true' || !pm.environment.get('course_id')) {",
+                  "    pm.sendRequest({",
+                  "        url: baseUrl + '/courses',",
+                  "        method: 'POST',",
+                  "        header: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },",
+                  "        body: {",
+                  "            mode: 'raw',",
+                  "            raw: JSON.stringify({",
+                  "                courseCode: 'EN' + suffix.slice(-4),",
+                  "                title: 'Applied Database Systems',",
+                  "                description: 'Relational design and indexing in PostgreSQL.',",
+                  "                credits: 3,",
+                  "                department: 'Computer Science',",
+                  "                instructorName: 'Dr. Nimal Fernando',",
+                  "                semester: 'Fall 2026',",
+                  "                maxCapacity: 30,",
+                  "                status: 'OPEN'",
+                  "            })",
+                  "        }",
+                  "    }, function (err, res) {",
+                  "        if (!err && res && res.code === 201) {",
+                  "            pm.environment.set('course_id', String(res.json().id));",
+                  "            pm.collectionVariables.set('course_deleted', 'false');",
+                  "        }",
+                  "    });",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 201 Created', function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "",
+                  "pm.test('Enrollment created and enrollment_id saved', function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.id).to.be.a('number');",
+                  "    pm.expect(String(data.studentId)).to.eql(pm.environment.get('student_id'));",
+                  "    pm.expect(String(data.courseId)).to.eql(pm.environment.get('course_id'));",
+                  "    pm.expect(data.status).to.eql('ENROLLED');",
+                  "    pm.environment.set('enrollment_id', String(data.id));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"studentId\": {{student_id}},\n  \"courseId\": {{course_id}},\n  \"grade\": \"IP\",\n  \"status\": \"ENROLLED\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/enrollments",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "enrollments"
+              ]
+            },
+            "description": "Enrolls {{student_id}} in {{course_id}} and auto-saves {{enrollment_id}}."
+          },
+          "response": []
+        },
+        {
+          "name": "List Enrollments",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Returns array of EnrollmentDto records', function () {",
+                  "    const list = pm.response.json();",
+                  "    pm.expect(list).to.be.an('array');",
+                  "    if (list.length > 0) {",
+                  "        pm.expect(list[0]).to.have.property('studentId');",
+                  "        pm.expect(list[0]).to.have.property('courseId');",
+                  "        const currentId = pm.environment.get('enrollment_id');",
+                  "        const existing = list.find(e => String(e.id) !== currentId) || list[0];",
+                  "        pm.collectionVariables.set('dup_student_id', String(existing.studentId));",
+                  "        pm.collectionVariables.set('dup_course_id', String(existing.courseId));",
+                  "    }",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/enrollments",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "enrollments"
+              ]
+            },
+            "description": "Lists enrollments (supports optional ?studentId=&courseId= query parameters) and records an active pair for the 409 Duplicate Enrollment test."
+          },
+          "response": []
+        },
+        {
+          "name": "Update Grade / Status",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Grade and enrollment status are updated', function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(String(data.id)).to.eql(pm.environment.get('enrollment_id'));",
+                  "    pm.expect(data.grade).to.eql('A');",
+                  "    pm.expect(data.status).to.eql('COMPLETED');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"grade\": \"A\",\n  \"status\": \"COMPLETED\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/enrollments/{{enrollment_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "enrollments",
+                "{{enrollment_id}}"
+              ]
+            },
+            "description": "Updates grade and status for {{enrollment_id}} (ADMIN / INSTRUCTOR)."
+          },
+          "response": []
+        },
+        {
+          "name": "Drop Enrollment",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 204 No Content', function () {",
+                  "    pm.response.to.have.status(204);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/enrollments/{{enrollment_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "enrollments",
+                "{{enrollment_id}}"
+              ]
+            },
+            "description": "Drops enrollment {{enrollment_id}} (ADMIN / INSTRUCTOR)."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "07 - Users (Admin RBAC)",
+      "description": "Admin-only user directory, role updates, and account status toggles.",
+      "item": [
+        {
+          "name": "List Users",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Returns array of UserDto without password hashes', function () {",
+                  "    const users = pm.response.json();",
+                  "    pm.expect(users).to.be.an('array').and.not.empty;",
+                  "    pm.expect(users[0]).to.have.property('email');",
+                  "    pm.expect(users[0]).to.have.property('role');",
+                  "    pm.expect(users[0]).to.not.have.property('passwordHash');",
+                  "    if (!pm.environment.get('user_id')) {",
+                  "        const target = users.find(u => u.email !== 'admin@sms.edu' && u.email !== 'instructor@sms.edu' && u.email !== 'student@sms.edu') || users.find(u => u.email !== 'admin@sms.edu');",
+                  "        if (target) {",
+                  "            pm.environment.set('user_id', String(target.id));",
+                  "        }",
+                  "    }",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/users",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "users"
+              ]
+            },
+            "description": "Lists all registered platform users (ADMIN only)."
+          },
+          "response": []
+        },
+        {
+          "name": "Update User Role",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('User role is updated to INSTRUCTOR', function () {",
+                  "    const user = pm.response.json();",
+                  "    pm.expect(String(user.id)).to.eql(pm.environment.get('user_id'));",
+                  "    pm.expect(user.role).to.eql('INSTRUCTOR');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"INSTRUCTOR\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/users/{{user_id}}/role",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "users",
+                "{{user_id}}",
+                "role"
+              ]
+            },
+            "description": "Updates the role of {{user_id}} (ADMIN only)."
+          },
+          "response": []
+        },
+        {
+          "name": "Toggle User Status",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('User active flag is updated to false', function () {",
+                  "    const user = pm.response.json();",
+                  "    pm.expect(String(user.id)).to.eql(pm.environment.get('user_id'));",
+                  "    pm.expect(user.active).to.eql(false);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"active\": false\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/users/{{user_id}}/status",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "users",
+                "{{user_id}}",
+                "status"
+              ]
+            },
+            "description": "Deactivates or activates user {{user_id}} (ADMIN only)."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "08 - Security & Validation Tests",
+      "description": "Negative tests verifying 401 authentication enforcement, 400 Jakarta validation fieldErrors, 403 RBAC authorization, and 409 duplicate conflict handling.",
+      "item": [
+        {
+          "name": "Unauthenticated Request (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 401 Unauthorized', function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});",
+                  "",
+                  "pm.test('Returns standard ErrorResponse JSON', function () {",
+                  "    const err = pm.response.json();",
+                  "    pm.expect(err.status).to.eql(401);",
+                  "    pm.expect(err.timestamp).to.be.a('string').and.not.empty;",
+                  "    pm.expect(err.message).to.be.a('string').and.not.empty;",
+                  "    pm.expect(err.path).to.include('/api/students');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/students",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "students"
+              ]
+            },
+            "description": "Calls a protected endpoint without an Authorization header; expects 401 Unauthorized."
+          },
+          "response": []
+        },
+        {
+          "name": "Invalid Login (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 401 Unauthorized', function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});",
+                  "",
+                  "pm.test('Returns standard ErrorResponse JSON for bad credentials', function () {",
+                  "    const err = pm.response.json();",
+                  "    pm.expect(err.status).to.eql(401);",
+                  "    pm.expect(err.error).to.be.a('string').and.not.empty;",
+                  "    pm.expect(err.message).to.be.a('string').and.not.empty;",
+                  "    pm.expect(err.path).to.include('/api/auth/login');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@sms.edu\",\n  \"password\": \"WrongPassword999!\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/auth/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Attempts login with invalid password; expects 401 Unauthorized."
+          },
+          "response": []
+        },
+        {
+          "name": "Validation Error with fieldErrors (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 400 Bad Request', function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "",
+                  "pm.test('Returns standard ErrorResponse with fieldErrors map', function () {",
+                  "    const err = pm.response.json();",
+                  "    pm.expect(err.status).to.eql(400);",
+                  "    pm.expect(err.message).to.be.a('string').and.not.empty;",
+                  "    pm.expect(err.fieldErrors).to.be.an('object');",
+                  "    pm.expect(Object.keys(err.fieldErrors).length).to.be.above(0);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"studentCode\": \"\",\n  \"firstName\": \"\",\n  \"lastName\": \"\",\n  \"email\": \"not-a-valid-email\",\n  \"gpa\": 5.50\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/students",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "students"
+              ]
+            },
+            "description": "Submits invalid student payload (blank required fields, malformed email, out-of-range GPA); expects 400 Bad Request with fieldErrors."
+          },
+          "response": []
+        },
+        {
+          "name": "Student Trying to Create Course (403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 403 Forbidden', function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});",
+                  "",
+                  "pm.test('Returns standard 403 ErrorResponse JSON', function () {",
+                  "    const err = pm.response.json();",
+                  "    pm.expect(err.status).to.eql(403);",
+                  "    pm.expect(err.timestamp).to.be.a('string').and.not.empty;",
+                  "    pm.expect(err.path).to.include('/api/courses');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{student_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"courseCode\": \"HACK101\",\n  \"title\": \"Unauthorized Course Creation\",\n  \"credits\": 3,\n  \"department\": \"Computer Science\",\n  \"instructorName\": \"Student User\",\n  \"semester\": \"Fall 2026\",\n  \"maxCapacity\": 25,\n  \"status\": \"OPEN\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/courses",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "courses"
+              ]
+            },
+            "description": "Authenticates with {{student_token}} (STUDENT role) and attempts to create a course; expects 403 Forbidden."
+          },
+          "response": []
+        },
+        {
+          "name": "Duplicate Enrollment (409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 409 Conflict', function () {",
+                  "    pm.response.to.have.status(409);",
+                  "});",
+                  "",
+                  "pm.test('Returns standard 409 ErrorResponse JSON', function () {",
+                  "    const err = pm.response.json();",
+                  "    pm.expect(err.status).to.eql(409);",
+                  "    pm.expect(err.message).to.be.a('string').and.not.empty;",
+                  "    pm.expect(err.path).to.include('/api/enrollments');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"studentId\": {{dup_student_id}},\n  \"courseId\": {{dup_course_id}},\n  \"status\": \"ENROLLED\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/enrollments",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "enrollments"
+              ]
+            },
+            "description": "Attempts to re-enroll a student into a course they are already enrolled in ({{dup_student_id}} & {{dup_course_id}} captured from List Enrollments, defaulting to seeded 1 & 1); expects 409 Conflict."
+          },
+          "response": []
+        }
+      ]
+    }
+  ]
+}
