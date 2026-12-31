@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef } from "react";
+import { useTheme } from "@/context/ThemeContext";
 
 interface ConstellationNode {
   id: number;
@@ -10,7 +11,7 @@ interface ConstellationNode {
   vy: number;
   baseSpeed: number;
   radius: number;
-  rgb: string;
+  paletteIndex: number;
   alpha: number;
   phase: number;
 }
@@ -18,11 +19,19 @@ interface ConstellationNode {
 const NODE_COUNT = 52;
 const LINK_RADIUS = 138;
 const POINTER_RADIUS = 172;
-const NODE_PALETTE = [
+
+const DARK_NODE_PALETTE = [
   "129, 140, 248", // indigo-400
   "56, 189, 248", // sky-400
   "52, 211, 153", // emerald-400
   "165, 180, 252", // indigo-300
+];
+
+const LIGHT_NODE_PALETTE = [
+  "37, 99, 235", // sapphire blue-600
+  "79, 70, 229", // indigo-600
+  "13, 148, 136", // teal-600
+  "99, 102, 241", // indigo-500
 ];
 
 function createMulberry32(seed: number): () => number {
@@ -67,7 +76,7 @@ function spawnNodes(width: number, height: number): ConstellationNode[] {
       vy: Math.sin(angle) * baseSpeed,
       baseSpeed,
       radius: 1.5 + rng() * 1.9,
-      rgb: NODE_PALETTE[i % NODE_PALETTE.length],
+      paletteIndex: i % DARK_NODE_PALETTE.length,
       alpha: 0.58 + rng() * 0.36,
       phase: rng() * Math.PI * 2,
     });
@@ -81,7 +90,15 @@ export function ConstellationCanvas({
 }: {
   className?: string;
 }) {
+  const { theme } = useTheme();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const themeRef = useRef<"light" | "dark">(theme);
+  const redrawRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    themeRef.current = theme;
+    redrawRef.current?.();
+  }, [theme]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -195,6 +212,15 @@ export function ConstellationCanvas({
     const draw = () => {
       ctx.clearRect(0, 0, width, height);
 
+      const isDark = themeRef.current === "dark";
+      const palette = isDark ? DARK_NODE_PALETTE : LIGHT_NODE_PALETTE;
+      const linkRgb = isDark ? "129, 140, 248" : "79, 70, 229";
+      const linkAlphaScale = isDark ? 0.28 : 0.16;
+      const pointerRgb = isDark ? "56, 189, 248" : "13, 148, 136";
+      const pointerAlphaScale = isDark ? 0.56 : 0.34;
+      const haloScale = isDark ? 0.18 : 0.11;
+      const coreScale = isDark ? 1 : 0.68;
+
       // Uniform spatial grid for O(n) neighbor lookup
       grid.clear();
       const cellSize = LINK_RADIUS;
@@ -214,7 +240,7 @@ export function ConstellationCanvas({
       }
 
       // Draw neighbor links
-      ctx.lineWidth = 1;
+      ctx.lineWidth = isDark ? 1 : 0.95;
       const linkRadiusSq = LINK_RADIUS * LINK_RADIUS;
 
       for (const p of nodes) {
@@ -238,8 +264,8 @@ export function ConstellationCanvas({
               if (dSq >= linkRadiusSq) continue;
 
               const t = 1 - Math.sqrt(dSq) / LINK_RADIUS;
-              const alpha = t * t * 0.28;
-              ctx.strokeStyle = `rgba(129, 140, 248, ${alpha.toFixed(3)})`;
+              const alpha = t * t * linkAlphaScale;
+              ctx.strokeStyle = `rgba(${linkRgb}, ${alpha.toFixed(3)})`;
               ctx.beginPath();
               ctx.moveTo(p.x, p.y);
               ctx.lineTo(q.x, q.y);
@@ -249,7 +275,7 @@ export function ConstellationCanvas({
         }
       }
 
-      // Brighter cyan pointer links when active and motion is allowed
+      // Interactive pointer links when cursor is active and motion is enabled
       if (pointer.active && !reducedMotion) {
         const ptrSq = POINTER_RADIUS * POINTER_RADIUS;
         ctx.lineWidth = 1.15;
@@ -260,8 +286,8 @@ export function ConstellationCanvas({
           if (dSq >= ptrSq) continue;
 
           const t = 1 - Math.sqrt(dSq) / POINTER_RADIUS;
-          const alpha = t * 0.56;
-          ctx.strokeStyle = `rgba(56, 189, 248, ${alpha.toFixed(3)})`;
+          const alpha = t * pointerAlphaScale;
+          ctx.strokeStyle = `rgba(${pointerRgb}, ${alpha.toFixed(3)})`;
           ctx.beginPath();
           ctx.moveTo(p.x, p.y);
           ctx.lineTo(pointer.x, pointer.y);
@@ -269,24 +295,27 @@ export function ConstellationCanvas({
         }
       }
 
-      // Draw glowing nodes (layered soft halo + crisp core, zero shadowBlur cost)
+      // Draw luminous constellation nodes (soft halo + crisp core, zero shadowBlur cost)
       for (const p of nodes) {
+        const rgb = palette[p.paletteIndex];
         const pulse = reducedMotion
           ? 1
           : 0.85 + 0.15 * Math.sin(elapsed * 1.6 + p.phase);
         const haloRadius = p.radius * 3.1;
 
-        ctx.fillStyle = `rgba(${p.rgb}, ${(p.alpha * 0.18 * pulse).toFixed(3)})`;
+        ctx.fillStyle = `rgba(${rgb}, ${(p.alpha * haloScale * pulse).toFixed(3)})`;
         ctx.beginPath();
         ctx.arc(p.x, p.y, haloRadius, 0, Math.PI * 2);
         ctx.fill();
 
-        ctx.fillStyle = `rgba(${p.rgb}, ${(p.alpha * pulse).toFixed(3)})`;
+        ctx.fillStyle = `rgba(${rgb}, ${(p.alpha * coreScale * pulse).toFixed(3)})`;
         ctx.beginPath();
         ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
         ctx.fill();
       }
     };
+
+    redrawRef.current = draw;
 
     const stopLoop = () => {
       if (rafId !== null) {
@@ -379,6 +408,7 @@ export function ConstellationCanvas({
     window.addEventListener("pointerleave", handlePointerLeave);
 
     return () => {
+      redrawRef.current = null;
       stopLoop();
       resizeObserver.disconnect();
       document.removeEventListener("visibilitychange", handleVisibilityChange);

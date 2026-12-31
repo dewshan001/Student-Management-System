@@ -4,14 +4,19 @@ import React, { useEffect, useId, useRef, useState } from "react";
 import { AnimatePresence, m } from "motion/react";
 import {
   Activity,
+  Award,
+  BookOpen,
+  Building2,
   CheckCircle2,
-  Database,
+  CreditCard,
+  FileText,
   Gauge,
-  KeyRound,
+  GraduationCap,
+  IdCard,
   Lock,
   Shield,
   ShieldCheck,
-  Table2,
+  Users,
   XCircle,
 } from "lucide-react";
 import {
@@ -19,226 +24,204 @@ import {
   SPRING_SNAPPY,
 } from "@/components/ui/MotionPrimitives";
 
-type TokenRole = "STUDENT" | "INSTRUCTOR" | "ADMIN";
+type CampusAccessRole = "STUDENT" | "FACULTY" | "REGISTRAR";
 
-interface JwtProfile {
-  role: TokenRole;
-  sub: string;
-  exp: string;
+interface CampusRoleProfile {
+  role: CampusAccessRole;
+  tabLabel: string;
+  name: string;
+  subtitle: string;
+  campusId: string;
+  department: string;
+  badgeText: string;
   badgeClass: string;
-  endpoints: {
-    path: string;
-    method: "GET" | "POST";
-    allowed: boolean;
-    note: string;
+  avatarBg: string;
+  permissions: {
+    feature: string;
+    granted: boolean;
   }[];
 }
 
-const JWT_PROFILES: Record<TokenRole, JwtProfile> = {
+const CAMPUS_ACCESS_PROFILES: Record<CampusAccessRole, CampusRoleProfile> = {
   STUDENT: {
     role: "STUDENT",
-    sub: "student@sms.edu",
-    exp: "1778294400",
+    tabLabel: "Student",
+    name: "Amal Silva",
+    subtitle: "B.Sc. Computer Science",
+    campusId: "STU-2026-001",
+    department: "Undergraduate · Fall 2026",
+    badgeText: "STUDENT ID",
     badgeClass: "from-emerald-500 to-teal-500",
-    endpoints: [
-      {
-        path: "/api/dashboard/student",
-        method: "GET",
-        allowed: true,
-        note: "Own KPIs",
-      },
-      {
-        path: "/api/students",
-        method: "GET",
-        allowed: false,
-        note: "Privacy Lock",
-      },
-      {
-        path: "/api/payments/pay-and-enroll",
-        method: "POST",
-        allowed: true,
-        note: "Self Checkout",
-      },
-      {
-        path: "/api/users",
-        method: "GET",
-        allowed: false,
-        note: "Admin Only",
-      },
+    avatarBg:
+      "from-emerald-500 to-teal-500 text-white shadow-emerald-500/25",
+    permissions: [
+      { feature: "My Schedule & GPA", granted: true },
+      { feature: "Online Tuition Checkout", granted: true },
+      { feature: "Class Roster & Grading", granted: false },
+      { feature: "Course Catalog & Fees", granted: false },
+      { feature: "University User Directory", granted: false },
     ],
   },
-  INSTRUCTOR: {
-    role: "INSTRUCTOR",
-    sub: "instructor@sms.edu",
-    exp: "1778294400",
+  FACULTY: {
+    role: "FACULTY",
+    tabLabel: "Faculty",
+    name: "Dr. Nimal Fernando",
+    subtitle: "Senior Lecturer",
+    campusId: "FAC-2019-042",
+    department: "Dept. of Computer Science",
+    badgeText: "FACULTY ID",
     badgeClass: "from-amber-500 to-orange-500",
-    endpoints: [
-      {
-        path: "/api/dashboard/student",
-        method: "GET",
-        allowed: false,
-        note: "Student Only",
-      },
-      {
-        path: "/api/students",
-        method: "GET",
-        allowed: true,
-        note: "My Courses",
-      },
-      {
-        path: "/api/payments/pay-and-enroll",
-        method: "POST",
-        allowed: false,
-        note: "Student Only",
-      },
-      {
-        path: "/api/users",
-        method: "GET",
-        allowed: false,
-        note: "Admin Only",
-      },
+    avatarBg: "from-amber-500 to-orange-500 text-white shadow-amber-500/25",
+    permissions: [
+      { feature: "My Schedule & GPA", granted: false },
+      { feature: "Online Tuition Checkout", granted: false },
+      { feature: "Class Roster & Grading", granted: true },
+      { feature: "Course Catalog & Fees", granted: false },
+      { feature: "University User Directory", granted: false },
     ],
   },
-  ADMIN: {
-    role: "ADMIN",
-    sub: "admin@sms.edu",
-    exp: "1778294400",
+  REGISTRAR: {
+    role: "REGISTRAR",
+    tabLabel: "Registrar / Admin",
+    name: "Office of the Registrar",
+    subtitle: "University Admin",
+    campusId: "REG-CAMPUS-01",
+    department: "Academic Administration",
+    badgeText: "REGISTRAR",
     badgeClass: "from-indigo-500 to-violet-500",
-    endpoints: [
-      {
-        path: "/api/dashboard/student",
-        method: "GET",
-        allowed: false,
-        note: "Student Only",
-      },
-      {
-        path: "/api/students",
-        method: "GET",
-        allowed: true,
-        note: "All Students",
-      },
-      {
-        path: "/api/payments/pay-and-enroll",
-        method: "POST",
-        allowed: false,
-        note: "Student Only",
-      },
-      {
-        path: "/api/users",
-        method: "GET",
-        allowed: true,
-        note: "RBAC Control",
-      },
+    avatarBg:
+      "from-indigo-600 to-violet-600 text-white shadow-indigo-500/25",
+    permissions: [
+      { feature: "My Schedule & GPA", granted: false },
+      { feature: "Online Tuition Checkout", granted: false },
+      { feature: "Class Roster & Grading", granted: true },
+      { feature: "Course Catalog & Fees", granted: true },
+      { feature: "University User Directory", granted: true },
     ],
   },
 };
 
-interface CapacityCourse {
+interface CourseSeatOffering {
   code: string;
   title: string;
   enrolled: number;
   capacity: number;
-  fee: number;
+  credits: number;
+  tuition: number;
   instructor: string;
   strokeFrom: string;
   strokeTo: string;
 }
 
-const CAPACITY_COURSES: CapacityCourse[] = [
+const COURSE_OFFERINGS: CourseSeatOffering[] = [
   {
     code: "CS101",
     title: "Intro to Computer Science",
     enrolled: 24,
     capacity: 30,
-    fee: 250,
+    credits: 3,
+    tuition: 250,
     instructor: "Dr. Nimal Fernando",
-    strokeFrom: "#818cf8",
-    strokeTo: "#38bdf8",
+    strokeFrom: "#6366f1",
+    strokeTo: "#0ea5e9",
   },
   {
     code: "SE301",
     title: "Enterprise Web Engineering",
     enrolled: 19,
     capacity: 25,
-    fee: 350,
+    credits: 4,
+    tuition: 350,
     instructor: "Dr. Nimal Fernando",
-    strokeFrom: "#38bdf8",
-    strokeTo: "#34d399",
+    strokeFrom: "#0ea5e9",
+    strokeTo: "#10b981",
   },
   {
     code: "AI405",
-    title: "Machine Learning Systems",
+    title: "Applied Machine Learning",
     enrolled: 17,
     capacity: 20,
-    fee: 400,
+    credits: 4,
+    tuition: 400,
     instructor: "Dr. Kavindi Perera",
-    strokeFrom: "#a78bfa",
-    strokeTo: "#f472b6",
+    strokeFrom: "#8b5cf6",
+    strokeTo: "#ec4899",
   },
 ];
 
-type SchemaTableId =
-  | "users"
-  | "students"
-  | "enrollments"
-  | "courses"
-  | "payments";
+type CampusOfficeId =
+  | "admissions"
+  | "catalog"
+  | "bursar"
+  | "gradebook"
+  | "records";
 
-interface SchemaTableNode {
-  id: SchemaTableId;
+interface CampusOfficeNode {
+  id: CampusOfficeId;
   label: string;
-  pk: string;
-  fk: string;
+  detail: string;
+  subdetail: string;
+  icon: React.ComponentType<{ className?: string }>;
   accent: string;
-  neighbors: SchemaTableId[];
+  neighbors: CampusOfficeId[];
 }
 
-const SCHEMA_TABLES: SchemaTableNode[] = [
+const CAMPUS_OFFICES: CampusOfficeNode[] = [
   {
-    id: "users",
-    label: "users",
-    pk: "id · role",
-    fk: "email (UQ)",
-    accent: "text-indigo-300 border-indigo-400/35 bg-indigo-500/15",
-    neighbors: ["students"],
+    id: "admissions",
+    label: "Student Admissions",
+    detail: "Profiles & IDs",
+    subdetail: "Fall 2026 Intake",
+    icon: Users,
+    accent:
+      "text-indigo-700 border-indigo-200 bg-indigo-50/90 dark:text-indigo-300 dark:border-indigo-400/35 dark:bg-indigo-500/15",
+    neighbors: ["catalog", "bursar"],
   },
   {
-    id: "students",
-    label: "students",
-    pk: "id · gpa",
-    fk: "user_id -> users",
-    accent: "text-sky-300 border-sky-400/35 bg-sky-500/15",
-    neighbors: ["users", "enrollments", "payments"],
+    id: "catalog",
+    label: "Course Catalog",
+    detail: "Seats & Credits",
+    subdetail: "Live Availability",
+    icon: BookOpen,
+    accent:
+      "text-sky-700 border-sky-200 bg-sky-50/90 dark:text-sky-300 dark:border-sky-400/35 dark:bg-sky-500/15",
+    neighbors: ["admissions", "gradebook", "bursar"],
   },
   {
-    id: "enrollments",
-    label: "enrollments",
-    pk: "id · grade",
-    fk: "student_id · course_id",
-    accent: "text-emerald-300 border-emerald-400/35 bg-emerald-500/15",
-    neighbors: ["students", "courses", "payments"],
+    id: "gradebook",
+    label: "Faculty Gradebook",
+    detail: "Rosters & Grades",
+    subdetail: "Course Assessments",
+    icon: Award,
+    accent:
+      "text-emerald-700 border-emerald-200 bg-emerald-50/90 dark:text-emerald-300 dark:border-emerald-400/35 dark:bg-emerald-500/15",
+    neighbors: ["catalog", "records", "bursar"],
   },
   {
-    id: "courses",
-    label: "courses",
-    pk: "id · fee",
-    fk: "instructor_id",
-    accent: "text-violet-300 border-violet-400/35 bg-violet-500/15",
-    neighbors: ["enrollments"],
+    id: "records",
+    label: "Academic Records",
+    detail: "GPA & Transcripts",
+    subdetail: "Verified Standing",
+    icon: FileText,
+    accent:
+      "text-violet-700 border-violet-200 bg-violet-50/90 dark:text-violet-300 dark:border-violet-400/35 dark:bg-violet-500/15",
+    neighbors: ["gradebook"],
   },
   {
-    id: "payments",
-    label: "payments",
-    pk: "id · ref",
-    fk: "student_id · course_id",
-    accent: "text-amber-300 border-amber-400/35 bg-amber-500/15",
-    neighbors: ["students", "enrollments"],
+    id: "bursar",
+    label: "Tuition & Bursar",
+    detail: "Payments & Official Receipts",
+    subdetail: "Instant Fee Verification",
+    icon: CreditCard,
+    accent:
+      "text-amber-700 border-amber-200 bg-amber-50/90 dark:text-amber-300 dark:border-amber-400/35 dark:bg-amber-500/15",
+    neighbors: ["admissions", "catalog", "gradebook"],
   },
 ];
 
-function SpotlightCard({
+function SpotlightTile({
   className = "",
-  spotlightColor = "rgba(99, 102, 241, 0.22)",
+  spotlightColor = "rgba(99, 102, 241, 0.18)",
   children,
 }: {
   className?: string;
@@ -266,7 +249,7 @@ function SpotlightCard({
           "--my": "25%",
         } as React.CSSProperties
       }
-      className={`group relative overflow-hidden rounded-3xl border border-white/12 bg-slate-950/80 p-6 text-white shadow-[0_24px_64px_-22px_rgba(2,6,23,0.75),inset_0_1px_0_rgba(255,255,255,0.18)] backdrop-blur-md transition-colors duration-200 hover:border-white/25 ${className}`.trim()}
+      className={`group relative overflow-hidden rounded-3xl border border-slate-200/90 bg-white/88 p-6 text-slate-900 shadow-[0_20px_56px_-24px_rgba(15,23,42,0.14),inset_0_1px_0_rgba(255,255,255,0.95)] transition-colors duration-200 hover:border-indigo-300/80 [@media(prefers-reduced-transparency:reduce)]:bg-white dark:border-white/12 dark:bg-slate-950/82 dark:text-white dark:shadow-[0_24px_64px_-22px_rgba(2,6,23,0.75),inset_0_1px_0_rgba(255,255,255,0.18)] dark:hover:border-white/25 dark:[@media(prefers-reduced-transparency:reduce)]:bg-slate-950 ${className}`.trim()}
     >
       {/* 60fps Compositor-Only Mouse Spotlight Overlay */}
       <div
@@ -283,16 +266,16 @@ function SpotlightCard({
 
 export function SpotlightBento() {
   const rawUid = useId().replace(/:/g, "");
-  const ringGradId = `cap-ring-${rawUid}`;
-  const schemaPath1 = `schema-p1-${rawUid}`;
-  const schemaPath2 = `schema-p2-${rawUid}`;
-  const schemaPath3 = `schema-p3-${rawUid}`;
-  const schemaPath4 = `schema-p4-${rawUid}`;
+  const ringGradId = `seat-ring-${rawUid}`;
+  const ecoPath1 = `eco-p1-${rawUid}`;
+  const ecoPath2 = `eco-p2-${rawUid}`;
+  const ecoPath3 = `eco-p3-${rawUid}`;
+  const ecoPath4 = `eco-p4-${rawUid}`;
 
-  const [jwtRole, setJwtRole] = useState<TokenRole>("STUDENT");
+  const [selectedRole, setSelectedRole] = useState<CampusAccessRole>("STUDENT");
   const [courseIdx, setCourseIdx] = useState<number>(0);
   const [cyclePaused, setCyclePaused] = useState<boolean>(false);
-  const [activeTable, setActiveTable] = useState<SchemaTableId | null>(null);
+  const [activeOffice, setActiveOffice] = useState<CampusOfficeId | null>(null);
   const [reducedMotion, setReducedMotion] = useState<boolean>(false);
 
   useEffect(() => {
@@ -306,13 +289,13 @@ export function SpotlightBento() {
   useEffect(() => {
     if (reducedMotion || cyclePaused) return;
     const interval = window.setInterval(() => {
-      setCourseIdx((prev) => (prev + 1) % CAPACITY_COURSES.length);
+      setCourseIdx((prev) => (prev + 1) % COURSE_OFFERINGS.length);
     }, 3600);
     return () => window.clearInterval(interval);
   }, [reducedMotion, cyclePaused]);
 
-  const currentJwt = JWT_PROFILES[jwtRole];
-  const currentCourse = CAPACITY_COURSES[courseIdx];
+  const currentProfile = CAMPUS_ACCESS_PROFILES[selectedRole];
+  const currentCourse = COURSE_OFFERINGS[courseIdx];
 
   const ringRadius = 56;
   const ringCircumference = 2 * Math.PI * ringRadius;
@@ -322,65 +305,66 @@ export function SpotlightBento() {
   const dashOffset = ringCircumference * (1 - fillPct / 100);
   const seatsLeft = currentCourse.capacity - currentCourse.enrolled;
 
-  const isTableHighlighted = (id: SchemaTableId): boolean => {
-    if (!activeTable) return true;
-    if (activeTable === id) return true;
-    const node = SCHEMA_TABLES.find((t) => t.id === activeTable);
+  const isOfficeHighlighted = (id: CampusOfficeId): boolean => {
+    if (!activeOffice) return true;
+    if (activeOffice === id) return true;
+    const node = CAMPUS_OFFICES.find((office) => office.id === activeOffice);
     return node ? node.neighbors.includes(id) : false;
   };
 
   return (
     <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-      {/* CARD 1 (7 cols) — Interactive Live JWT & RBAC Packet Inspector */}
-      <SpotlightCard
+      {/* CARD 1 (7 cols) — Interactive Campus Access & Role Preview */}
+      <SpotlightTile
         className="lg:col-span-7"
-        spotlightColor="rgba(99, 102, 241, 0.24)"
+        spotlightColor="rgba(99, 102, 241, 0.18)"
       >
         <div className="flex h-full flex-col justify-between gap-5">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <div className="inline-flex items-center gap-1.5 rounded-full border border-indigo-400/30 bg-indigo-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-200">
-                <KeyRound className="h-3 w-3" />
-                <span>HS256 Stateless Auth</span>
+              <div className="inline-flex items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-700 dark:border-indigo-400/30 dark:bg-indigo-500/15 dark:text-indigo-200">
+                <IdCard className="h-3 w-3" />
+                <span>Campus Role Directory</span>
               </div>
-              <h3 className="mt-2.5 font-display text-lg font-bold text-white">
-                Live JWT &amp; RBAC Packet Inspector
+              <h3 className="mt-2.5 font-display text-lg font-bold text-slate-900 dark:text-white">
+                Interactive Campus Access &amp; Role Preview
               </h3>
-              <p className="mt-1 text-xs leading-relaxed text-slate-400">
-                Inspect decoded token claims and watch Spring Security evaluate
-                endpoint access in real time.
+              <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
+                Switch between Student, Faculty, and Registrar roles to preview
+                each campus ID card and portal permission boundary.
               </p>
             </div>
 
             <div
               role="tablist"
-              aria-label="Select JWT role token"
-              className="inline-flex rounded-xl border border-white/10 bg-slate-900/90 p-1"
+              aria-label="Preview campus role access"
+              className="inline-flex rounded-xl border border-slate-200 bg-slate-100/90 p-1 dark:border-white/10 dark:bg-slate-900/90"
             >
-              {(["STUDENT", "INSTRUCTOR", "ADMIN"] as TokenRole[]).map(
-                (role) => {
-                  const selected = jwtRole === role;
+              {(["STUDENT", "FACULTY", "REGISTRAR"] as CampusAccessRole[]).map(
+                (roleKey) => {
+                  const selected = selectedRole === roleKey;
+                  const profile = CAMPUS_ACCESS_PROFILES[roleKey];
                   return (
                     <button
-                      key={role}
+                      key={roleKey}
                       type="button"
                       role="tab"
                       aria-selected={selected}
-                      onClick={() => setJwtRole(role)}
-                      className={`relative rounded-lg px-2.5 py-1 text-[10px] font-bold tracking-wider transition-colors ${
+                      onClick={() => setSelectedRole(roleKey)}
+                      className={`relative rounded-lg px-2.5 py-1 text-[10px] font-bold tracking-wide transition-colors ${
                         selected
                           ? "text-white"
-                          : "text-slate-400 hover:text-slate-200"
+                          : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200"
                       }`}
                     >
                       {selected && (
                         <m.span
-                          layoutId="jwtInspectorRole"
+                          layoutId="campusRoleAccessTab"
                           transition={SPRING_SNAPPY}
-                          className={`absolute inset-0 rounded-lg bg-gradient-to-r ${JWT_PROFILES[role].badgeClass}`}
+                          className={`absolute inset-0 rounded-lg bg-gradient-to-r ${profile.badgeClass}`}
                         />
                       )}
-                      <span className="relative z-10">{role}</span>
+                      <span className="relative z-10">{profile.tabLabel}</span>
                     </button>
                   );
                 }
@@ -389,88 +373,102 @@ export function SpotlightBento() {
           </div>
 
           <div className="grid grid-cols-1 gap-4 md:grid-cols-12">
-            {/* Decoded JWT Payload Block */}
-            <div className="rounded-2xl border border-white/10 bg-slate-900/90 p-4 font-mono text-xs md:col-span-5">
-              <div className="flex items-center justify-between border-b border-white/10 pb-2 text-[10px] text-slate-400">
-                <span>PAYLOAD · DECODED</span>
-                <span className="text-emerald-300">VERIFIED</span>
+            {/* Realistic Campus ID Card */}
+            <div className="flex flex-col justify-between rounded-2xl border border-slate-200/90 bg-gradient-to-br from-slate-50 to-indigo-50/50 p-4 dark:border-white/10 dark:from-slate-900/90 dark:to-indigo-950/40 md:col-span-5">
+              <div className="flex items-center justify-between border-b border-slate-200/80 pb-2.5 text-[10px] font-semibold dark:border-white/10">
+                <span className="flex items-center gap-1 text-slate-600 dark:text-slate-300">
+                  <GraduationCap className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-300" />
+                  SCHOLAROS ID
+                </span>
+                <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[9px] font-bold text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300">
+                  ACTIVE
+                </span>
               </div>
+
               <AnimatePresence mode="wait" initial={false}>
-                <m.pre
-                  key={currentJwt.role}
+                <m.div
+                  key={currentProfile.role}
                   initial={{ opacity: 0, y: 4 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -4 }}
                   transition={{ duration: 0.18, ease: EASE_OUT_EXPO }}
-                  className="mt-3 space-y-1.5 overflow-x-auto text-[11px] leading-relaxed"
+                  className="mt-3.5 space-y-3"
                 >
-                  <div className="text-slate-500">{"{"}</div>
-                  <div className="pl-3">
-                    <span className="text-sky-300">&quot;sub&quot;</span>
-                    <span className="text-slate-400">: </span>
-                    <span className="text-amber-200">
-                      &quot;{currentJwt.sub}&quot;
-                    </span>
-                    <span className="text-slate-500">,</span>
+                  <div className="flex items-center gap-3">
+                    <div
+                      className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br font-display text-sm font-bold shadow-md ${currentProfile.avatarBg}`}
+                    >
+                      {currentProfile.role === "STUDENT"
+                        ? "AS"
+                        : currentProfile.role === "FACULTY"
+                          ? "NF"
+                          : "OR"}
+                    </div>
+                    <div className="min-w-0">
+                      <p className="truncate font-display text-sm font-bold text-slate-900 dark:text-white">
+                        {currentProfile.name}
+                      </p>
+                      <p className="truncate text-[11px] font-medium text-indigo-700 dark:text-sky-300">
+                        {currentProfile.subtitle}
+                      </p>
+                    </div>
                   </div>
-                  <div className="pl-3">
-                    <span className="text-sky-300">&quot;role&quot;</span>
-                    <span className="text-slate-400">: </span>
-                    <span className="text-emerald-300">
-                      &quot;{currentJwt.role}&quot;
-                    </span>
-                    <span className="text-slate-500">,</span>
+
+                  <div className="space-y-1.5 rounded-xl border border-slate-200/80 bg-white/85 px-3 py-2 text-[11px] dark:border-white/10 dark:bg-slate-950/60">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-slate-500 dark:text-slate-400">
+                        Campus ID
+                      </span>
+                      <span className="font-mono font-bold text-slate-900 dark:text-white">
+                        {currentProfile.campusId}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-slate-500 dark:text-slate-400">
+                        Office
+                      </span>
+                      <span className="truncate font-medium text-slate-700 dark:text-slate-200">
+                        {currentProfile.department}
+                      </span>
+                    </div>
                   </div>
-                  <div className="pl-3">
-                    <span className="text-sky-300">&quot;exp&quot;</span>
-                    <span className="text-slate-400">: </span>
-                    <span className="text-indigo-300">{currentJwt.exp}</span>
-                  </div>
-                  <div className="text-slate-500">{"}"}</div>
-                </m.pre>
+                </m.div>
               </AnimatePresence>
             </div>
 
-            {/* Live Endpoint Access Pills */}
+            {/* Live Granted / Restricted Campus Permissions */}
             <div className="space-y-2 md:col-span-7">
-              {currentJwt.endpoints.map((ep) => (
+              {currentProfile.permissions.map((perm) => (
                 <div
-                  key={ep.path}
-                  className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2.5 transition-colors duration-200 ${
-                    ep.allowed
-                      ? "border-emerald-400/25 bg-emerald-500/[0.08]"
-                      : "border-rose-400/20 bg-rose-500/[0.06]"
+                  key={perm.feature}
+                  className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2 transition-colors duration-200 ${
+                    perm.granted
+                      ? "border-emerald-200 bg-emerald-50/80 dark:border-emerald-400/25 dark:bg-emerald-500/[0.08]"
+                      : "border-slate-200/85 bg-slate-50/80 dark:border-rose-400/20 dark:bg-rose-500/[0.06]"
                   }`}
                 >
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
-                      <span className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-[9px] font-bold text-slate-200">
-                        {ep.method}
-                      </span>
-                      <code className="truncate font-mono text-[11px] text-slate-100">
-                        {ep.path}
-                      </code>
-                    </div>
-                  </div>
+                  <span className="truncate text-xs font-medium text-slate-800 dark:text-slate-100">
+                    {perm.feature}
+                  </span>
                   <AnimatePresence mode="wait" initial={false}>
                     <m.span
-                      key={`${currentJwt.role}-${ep.path}`}
+                      key={`${currentProfile.role}-${perm.feature}`}
                       initial={{ opacity: 0, scale: 0.92 }}
                       animate={{ opacity: 1, scale: 1 }}
                       exit={{ opacity: 0, scale: 0.92 }}
                       transition={{ duration: 0.16, ease: EASE_OUT_EXPO }}
-                      className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 font-mono text-[10px] font-bold ${
-                        ep.allowed
-                          ? "bg-emerald-500/20 text-emerald-200"
-                          : "bg-rose-500/20 text-rose-200"
+                      className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                        perm.granted
+                          ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-200"
+                          : "bg-slate-200/80 text-slate-600 dark:bg-rose-500/20 dark:text-rose-200"
                       }`}
                     >
-                      {ep.allowed ? (
-                        <CheckCircle2 className="h-3 w-3 text-emerald-300" />
+                      {perm.granted ? (
+                        <CheckCircle2 className="h-3 w-3 text-emerald-600 dark:text-emerald-300" />
                       ) : (
-                        <XCircle className="h-3 w-3 text-rose-300" />
+                        <XCircle className="h-3 w-3 text-slate-500 dark:text-rose-300" />
                       )}
-                      <span>{ep.allowed ? "200 OK" : "403 Forbidden"}</span>
+                      <span>{perm.granted ? "Granted" : "Restricted"}</span>
                     </m.span>
                   </AnimatePresence>
                 </div>
@@ -478,12 +476,12 @@ export function SpotlightBento() {
             </div>
           </div>
         </div>
-      </SpotlightCard>
+      </SpotlightTile>
 
-      {/* CARD 2 (5 cols) — Animated SVG Course Capacity Ring */}
-      <SpotlightCard
+      {/* CARD 2 (5 cols) — Live Course Seat Availability Ring */}
+      <SpotlightTile
         className="lg:col-span-5"
-        spotlightColor="rgba(56, 189, 248, 0.24)"
+        spotlightColor="rgba(56, 189, 248, 0.18)"
       >
         <div
           className="flex h-full flex-col justify-between gap-4"
@@ -494,16 +492,16 @@ export function SpotlightBento() {
         >
           <div className="flex items-start justify-between gap-2">
             <div>
-              <div className="inline-flex items-center gap-1.5 rounded-full border border-sky-400/30 bg-sky-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-sky-200">
+              <div className="inline-flex items-center gap-1.5 rounded-full border border-sky-200 bg-sky-50 px-2.5 py-0.5 text-[11px] font-semibold text-sky-700 dark:border-sky-400/30 dark:bg-sky-500/15 dark:text-sky-200">
                 <Gauge className="h-3 w-3" />
-                <span>Live Seat Telemetry</span>
+                <span>Fall 2026 Capacity</span>
               </div>
-              <h3 className="mt-2.5 font-display text-lg font-bold text-white">
-                Course Capacity Ring
+              <h3 className="mt-2.5 font-display text-lg font-bold text-slate-900 dark:text-white">
+                Live Course Seat Availability
               </h3>
             </div>
             <div className="flex gap-1">
-              {CAPACITY_COURSES.map((course, idx) => (
+              {COURSE_OFFERINGS.map((course, idx) => (
                 <button
                   key={course.code}
                   type="button"
@@ -513,8 +511,8 @@ export function SpotlightBento() {
                   }}
                   className={`rounded-lg border px-2 py-1 font-mono text-[10px] font-bold transition-colors ${
                     idx === courseIdx
-                      ? "border-sky-400/60 bg-sky-500/20 text-white"
-                      : "border-white/10 bg-white/[0.04] text-slate-400 hover:text-white"
+                      ? "border-sky-500/60 bg-sky-100 text-sky-900 dark:border-sky-400/60 dark:bg-sky-500/20 dark:text-white"
+                      : "border-slate-200 bg-slate-50 text-slate-500 hover:text-slate-900 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-400 dark:hover:text-white"
                   }`}
                 >
                   {course.code}
@@ -530,7 +528,7 @@ export function SpotlightBento() {
                 viewBox="0 0 140 140"
                 className="h-full w-full -rotate-90"
                 role="img"
-                aria-label={`${currentCourse.code} seat utilization ${fillPct}%`}
+                aria-label={`${currentCourse.code} seat enrollment ${fillPct}%`}
               >
                 <defs>
                   <linearGradient
@@ -549,7 +547,7 @@ export function SpotlightBento() {
                   cy="70"
                   r={ringRadius}
                   fill="none"
-                  stroke="rgba(255,255,255,0.1)"
+                  className="stroke-slate-200 dark:stroke-white/10"
                   strokeWidth="10"
                 />
                 <circle
@@ -570,10 +568,10 @@ export function SpotlightBento() {
                 />
               </svg>
               <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
-                <span className="font-display text-2xl font-bold text-white">
+                <span className="font-display text-2xl font-bold text-slate-900 dark:text-white">
                   {fillPct}%
                 </span>
-                <span className="font-mono text-[10px] text-slate-400">
+                <span className="font-mono text-[10px] text-slate-500 dark:text-slate-400">
                   {currentCourse.enrolled}/{currentCourse.capacity} seats
                 </span>
               </div>
@@ -581,70 +579,75 @@ export function SpotlightBento() {
 
             {/* Course Details */}
             <div className="min-w-0 flex-1 space-y-2">
-              <p className="font-display text-sm font-bold text-white">
+              <p className="font-display text-sm font-bold text-slate-900 dark:text-white">
                 {currentCourse.title}
               </p>
-              <p className="text-[11px] text-slate-400">
+              <p className="text-[11px] text-slate-600 dark:text-slate-400">
                 {currentCourse.instructor}
               </p>
-              <div className="flex flex-wrap items-center gap-2 pt-1">
-                <span className="rounded-lg border border-emerald-400/30 bg-emerald-500/15 px-2 py-1 font-mono text-xs font-bold text-emerald-200">
-                  ${currentCourse.fee}
+              <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                <span className="rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-1 font-mono text-xs font-bold text-emerald-700 dark:border-emerald-400/30 dark:bg-emerald-500/15 dark:text-emerald-200">
+                  ${currentCourse.tuition}
                 </span>
-                <span className="rounded-lg border border-white/10 bg-white/[0.05] px-2 py-1 text-[11px] font-medium text-slate-200">
-                  {seatsLeft} open
+                <span className="rounded-lg border border-indigo-200 bg-indigo-50 px-2 py-1 text-[11px] font-semibold text-indigo-700 dark:border-indigo-400/25 dark:bg-indigo-500/15 dark:text-indigo-200">
+                  {currentCourse.credits} Credits
+                </span>
+                <span className="rounded-lg border border-slate-200 bg-slate-100 px-2 py-1 text-[11px] font-medium text-slate-700 dark:border-white/10 dark:bg-white/[0.05] dark:text-slate-200">
+                  {seatsLeft} seats open
                 </span>
               </div>
             </div>
           </div>
         </div>
-      </SpotlightCard>
+      </SpotlightTile>
 
-      {/* CARD 3 (5 cols) — Student Privacy Shield */}
-      <SpotlightCard
+      {/* CARD 3 (5 cols) — Student Academic Privacy Shield */}
+      <SpotlightTile
         className="lg:col-span-5"
-        spotlightColor="rgba(52, 211, 153, 0.22)"
+        spotlightColor="rgba(16, 185, 129, 0.18)"
       >
         <div className="flex h-full flex-col justify-between gap-4">
           <div>
-            <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-200">
+            <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:border-emerald-400/30 dark:bg-emerald-500/15 dark:text-emerald-200">
               <ShieldCheck className="h-3 w-3" />
-              <span>Row-Level Isolation</span>
+              <span>Academic Confidentiality</span>
             </div>
-            <h3 className="mt-2.5 font-display text-lg font-bold text-white">
-              Student Privacy Shield
+            <h3 className="mt-2.5 font-display text-lg font-bold text-slate-900 dark:text-white">
+              Student Academic Privacy Shield
             </h3>
-            <p className="mt-1 text-xs leading-relaxed text-slate-400">
-              Every student request resolves strictly to the authenticated JWT
-              subject — zero peer leakage.
+            <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
+              Each student&apos;s GPA, credit load, personal schedule, and
+              tuition receipts remain strictly private and hidden from peers.
             </p>
           </div>
 
           <div className="space-y-3">
-            {/* Allowed Personal Scope */}
-            <div className="rounded-2xl border border-emerald-400/25 bg-emerald-500/[0.07] p-3.5">
+            {/* Personal Private View */}
+            <div className="rounded-2xl border border-emerald-200 bg-emerald-50/75 p-3.5 dark:border-emerald-400/25 dark:bg-emerald-500/[0.07]">
               <div className="flex items-center justify-between text-[11px]">
-                <span className="flex items-center gap-1.5 font-semibold text-emerald-200">
-                  <Shield className="h-3.5 w-3.5 text-emerald-400" />
-                  Visible to Authenticated Student
+                <span className="flex items-center gap-1.5 font-semibold text-emerald-800 dark:text-emerald-200">
+                  <Shield className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                  Private Student Record
                 </span>
-                <span className="font-mono text-[10px] text-emerald-300">
-                  SCOPED
+                <span className="font-mono text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
+                  PRIVATE
                 </span>
               </div>
               <div className="mt-2.5 grid grid-cols-2 gap-2">
                 {[
-                  { label: "Own GPA", value: "3.78" },
-                  { label: "Credits", value: "7 cr" },
-                  { label: "Enrolled", value: "2 courses" },
-                  { label: "Receipts", value: "PAY-2026" },
+                  { label: "Cumulative GPA", value: "3.78" },
+                  { label: "Credit Hours", value: "7 Credits" },
+                  { label: "Fall Schedule", value: "2 Courses" },
+                  { label: "Tuition Receipts", value: "REC-2026" },
                 ].map((metric) => (
                   <div
                     key={metric.label}
-                    className="rounded-xl border border-white/10 bg-slate-950/60 px-2.5 py-2"
+                    className="rounded-xl border border-emerald-200/70 bg-white/90 px-2.5 py-2 dark:border-white/10 dark:bg-slate-950/60"
                   >
-                    <p className="text-[10px] text-slate-400">{metric.label}</p>
-                    <p className="mt-0.5 font-mono text-xs font-bold text-white">
+                    <p className="text-[10px] text-slate-500 dark:text-slate-400">
+                      {metric.label}
+                    </p>
+                    <p className="mt-0.5 font-mono text-xs font-bold text-slate-900 dark:text-white">
                       {metric.value}
                     </p>
                   </div>
@@ -652,24 +655,24 @@ export function SpotlightBento() {
               </div>
             </div>
 
-            {/* Locked Routes */}
+            {/* Hidden From Peers */}
             <div className="grid grid-cols-2 gap-2">
               {[
-                { route: "/students", reason: "Peer records hidden" },
-                { route: "/users", reason: "RBAC admin only" },
+                { label: "Peer Records", reason: "Hidden from classmates" },
+                { label: "Campus Directory", reason: "Registrar staff only" },
               ].map((locked) => (
                 <div
-                  key={locked.route}
-                  className="flex items-center gap-2 rounded-xl border border-rose-400/25 bg-rose-500/[0.08] px-3 py-2"
+                  key={locked.label}
+                  className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50/90 px-3 py-2 dark:border-rose-400/25 dark:bg-rose-500/[0.08]"
                 >
-                  <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-rose-500/20 text-rose-300">
+                  <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-rose-100 text-rose-600 dark:bg-rose-500/20 dark:text-rose-300">
                     <Lock className="h-3.5 w-3.5" />
                   </div>
                   <div className="min-w-0">
-                    <p className="truncate font-mono text-[11px] font-bold text-rose-200">
-                      {locked.route}
+                    <p className="truncate text-[11px] font-bold text-slate-800 dark:text-rose-200">
+                      {locked.label}
                     </p>
-                    <p className="truncate text-[10px] text-slate-400">
+                    <p className="truncate text-[10px] text-slate-500 dark:text-slate-400">
                       {locked.reason}
                     </p>
                   </div>
@@ -678,182 +681,185 @@ export function SpotlightBento() {
             </div>
           </div>
         </div>
-      </SpotlightCard>
+      </SpotlightTile>
 
-      {/* CARD 4 (7 cols) — 5-Table Supabase Relational Pulse */}
-      <SpotlightCard
+      {/* CARD 4 (7 cols) — Connected Campus Ecosystem */}
+      <SpotlightTile
         className="lg:col-span-7"
-        spotlightColor="rgba(167, 139, 250, 0.24)"
+        spotlightColor="rgba(139, 92, 246, 0.18)"
       >
         <div className="flex h-full flex-col justify-between gap-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <div className="inline-flex items-center gap-1.5 rounded-full border border-violet-400/30 bg-violet-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-violet-200">
-                <Database className="h-3 w-3" />
-                <span>Supabase PostgreSQL Core</span>
+              <div className="inline-flex items-center gap-1.5 rounded-full border border-violet-200 bg-violet-50 px-2.5 py-0.5 text-[11px] font-semibold text-violet-700 dark:border-violet-400/30 dark:bg-violet-500/15 dark:text-violet-200">
+                <Building2 className="h-3 w-3" />
+                <span>Unified Academic Network</span>
               </div>
-              <h3 className="mt-2.5 font-display text-lg font-bold text-white">
-                5-Table Relational Pulse
+              <h3 className="mt-2.5 font-display text-lg font-bold text-slate-900 dark:text-white">
+                Connected Campus Ecosystem
               </h3>
-              <p className="mt-1 text-xs leading-relaxed text-slate-400">
-                Normalized foreign-key integrity with single-query DTO
-                projections and hoverable table relations.
+              <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
+                Hover any university office to trace how admissions, course
+                seats, tuition billing, faculty grading, and transcripts stay in
+                sync.
               </p>
             </div>
 
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/15 px-3 py-1 font-mono text-[11px] font-bold text-emerald-200">
-              <Activity className="h-3.5 w-3.5 text-emerald-300" />
-              <span>-71% SQL round-trips · GZIP</span>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-[11px] font-bold text-emerald-700 dark:border-emerald-400/30 dark:bg-emerald-500/15 dark:text-emerald-200">
+              <Activity className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-300" />
+              <span>Real-Time Campus Sync · Fall 2026</span>
             </span>
           </div>
 
-          {/* Interactive 5-Table Schema Diagram with Animated SVG Connector Pulses */}
-          <div className="relative rounded-2xl border border-white/10 bg-slate-900/80 p-4">
-            {/* Desktop SVG Relational Connector Lines */}
+          {/* Interactive 5-Office Campus Diagram with Animated SVG Connector Pulses */}
+          <div className="relative rounded-2xl border border-slate-200/90 bg-slate-50/90 p-4 dark:border-white/10 dark:bg-slate-900/80">
+            {/* Desktop SVG Campus Connector Lines */}
             <svg
               aria-hidden="true"
-              viewBox="0 0 640 164"
+              viewBox="0 0 640 172"
               preserveAspectRatio="none"
               className="pointer-events-none absolute inset-0 hidden h-full w-full sm:block"
             >
-              {/* users <-> students */}
+              {/* Student Admissions <-> Course Catalog */}
               <path
-                id={schemaPath1}
+                id={ecoPath1}
                 d="M 142 48 L 180 48"
                 fill="none"
-                stroke="#818cf8"
+                stroke="#6366f1"
                 strokeOpacity="0.55"
                 strokeWidth="2"
               />
-              {/* students <-> enrollments */}
+              {/* Course Catalog <-> Faculty Gradebook */}
               <path
-                id={schemaPath2}
+                id={ecoPath2}
                 d="M 304 48 L 340 48"
                 fill="none"
-                stroke="#38bdf8"
+                stroke="#0ea5e9"
                 strokeOpacity="0.55"
                 strokeWidth="2"
               />
-              {/* enrollments <-> courses */}
+              {/* Faculty Gradebook <-> Academic Records */}
               <path
-                id={schemaPath3}
+                id={ecoPath3}
                 d="M 464 48 L 500 48"
                 fill="none"
-                stroke="#34d399"
+                stroke="#10b981"
                 strokeOpacity="0.55"
                 strokeWidth="2"
               />
-              {/* students -> payments -> enrollments */}
+              {/* Course Catalog <-> Tuition & Bursar <-> Faculty Gradebook */}
               <path
-                id={schemaPath4}
-                d="M 242 84 C 242 126, 268 126, 322 126 C 378 126, 404 126, 404 84"
+                id={ecoPath4}
+                d="M 242 86 C 242 132, 268 132, 322 132 C 378 132, 404 132, 404 86"
                 fill="none"
-                stroke="#fbbf24"
-                strokeOpacity="0.5"
+                stroke="#f59e0b"
+                strokeOpacity="0.55"
                 strokeWidth="2"
                 strokeDasharray="4 4"
               />
 
               {!reducedMotion && (
                 <>
-                  <circle r="3" fill="#a5b4fc">
+                  <circle r="3" fill="#6366f1">
                     <animateMotion dur="2s" repeatCount="indefinite">
-                      <mpath href={`#${schemaPath1}`} />
+                      <mpath href={`#${ecoPath1}`} />
                     </animateMotion>
                   </circle>
-                  <circle r="3" fill="#38bdf8">
+                  <circle r="3" fill="#0ea5e9">
                     <animateMotion
                       dur="2.2s"
                       begin="0.4s"
                       repeatCount="indefinite"
                     >
-                      <mpath href={`#${schemaPath2}`} />
+                      <mpath href={`#${ecoPath2}`} />
                     </animateMotion>
                   </circle>
-                  <circle r="3" fill="#34d399">
+                  <circle r="3" fill="#10b981">
                     <animateMotion
                       dur="2.2s"
                       begin="0.8s"
                       repeatCount="indefinite"
                     >
-                      <mpath href={`#${schemaPath3}`} />
+                      <mpath href={`#${ecoPath3}`} />
                     </animateMotion>
                   </circle>
-                  <circle r="2.8" fill="#fbbf24">
+                  <circle r="2.8" fill="#f59e0b">
                     <animateMotion
                       dur="2.8s"
                       begin="0.2s"
                       repeatCount="indefinite"
                     >
-                      <mpath href={`#${schemaPath4}`} />
+                      <mpath href={`#${ecoPath4}`} />
                     </animateMotion>
                   </circle>
                 </>
               )}
             </svg>
 
-            {/* Top Row: users <-> students <-> enrollments <-> courses */}
+            {/* Top Row: Student Admissions <-> Course Catalog <-> Faculty Gradebook <-> Academic Records */}
             <div className="relative z-10 grid grid-cols-2 gap-3 sm:grid-cols-4">
-              {SCHEMA_TABLES.slice(0, 4).map((tbl) => {
-                const highlighted = isTableHighlighted(tbl.id);
+              {CAMPUS_OFFICES.slice(0, 4).map((office) => {
+                const Icon = office.icon;
+                const highlighted = isOfficeHighlighted(office.id);
                 return (
                   <button
-                    key={tbl.id}
+                    key={office.id}
                     type="button"
-                    onMouseEnter={() => setActiveTable(tbl.id)}
-                    onMouseLeave={() => setActiveTable(null)}
-                    onFocus={() => setActiveTable(tbl.id)}
-                    onBlur={() => setActiveTable(null)}
-                    className={`rounded-xl border p-2.5 text-left transition-all duration-200 ${tbl.accent} ${
+                    onMouseEnter={() => setActiveOffice(office.id)}
+                    onMouseLeave={() => setActiveOffice(null)}
+                    onFocus={() => setActiveOffice(office.id)}
+                    onBlur={() => setActiveOffice(null)}
+                    className={`rounded-xl border p-2.5 text-left transition-all duration-200 ${office.accent} ${
                       highlighted ? "opacity-100 scale-100" : "opacity-40"
                     }`}
                   >
                     <div className="flex items-center gap-1.5">
-                      <Table2 className="h-3.5 w-3.5 shrink-0" />
-                      <span className="truncate font-mono text-xs font-bold text-white">
-                        {tbl.label}
+                      <Icon className="h-3.5 w-3.5 shrink-0" />
+                      <span className="truncate font-display text-[11px] font-bold text-slate-900 dark:text-white">
+                        {office.label}
                       </span>
                     </div>
-                    <p className="mt-1 truncate font-mono text-[10px] text-slate-300">
-                      {tbl.pk}
+                    <p className="mt-1 truncate text-[10px] font-medium text-slate-700 dark:text-slate-300">
+                      {office.detail}
                     </p>
-                    <p className="truncate font-mono text-[9px] text-slate-400">
-                      {tbl.fk}
+                    <p className="truncate text-[9px] text-slate-500 dark:text-slate-400">
+                      {office.subdetail}
                     </p>
                   </button>
                 );
               })}
             </div>
 
-            {/* Bottom Row: payments linked to students & enrollments */}
+            {/* Bottom Row: Tuition & Bursar */}
             <div className="relative z-10 mt-3 flex justify-center">
               {(() => {
-                const paymentsNode = SCHEMA_TABLES[4];
-                const highlighted = isTableHighlighted("payments");
+                const bursarOffice = CAMPUS_OFFICES[4];
+                const Icon = bursarOffice.icon;
+                const highlighted = isOfficeHighlighted("bursar");
                 return (
                   <button
                     type="button"
-                    onMouseEnter={() => setActiveTable("payments")}
-                    onMouseLeave={() => setActiveTable(null)}
-                    onFocus={() => setActiveTable("payments")}
-                    onBlur={() => setActiveTable(null)}
-                    className={`flex w-full max-w-xs items-center justify-between gap-3 rounded-xl border px-3.5 py-2 text-left transition-all duration-200 ${paymentsNode.accent} ${
+                    onMouseEnter={() => setActiveOffice("bursar")}
+                    onMouseLeave={() => setActiveOffice(null)}
+                    onFocus={() => setActiveOffice("bursar")}
+                    onBlur={() => setActiveOffice(null)}
+                    className={`flex w-full max-w-sm items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-left transition-all duration-200 ${bursarOffice.accent} ${
                       highlighted ? "opacity-100" : "opacity-40"
                     }`}
                   >
-                    <div>
+                    <div className="min-w-0">
                       <div className="flex items-center gap-1.5">
-                        <Table2 className="h-3.5 w-3.5 shrink-0" />
-                        <span className="font-mono text-xs font-bold text-white">
-                          payments
+                        <Icon className="h-3.5 w-3.5 shrink-0" />
+                        <span className="font-display text-xs font-bold text-slate-900 dark:text-white">
+                          {bursarOffice.label}
                         </span>
                       </div>
-                      <p className="mt-0.5 font-mono text-[10px] text-slate-300">
-                        {paymentsNode.fk}
+                      <p className="mt-0.5 truncate text-[10px] text-slate-600 dark:text-slate-300">
+                        {bursarOffice.detail}
                       </p>
                     </div>
-                    <span className="rounded-md bg-slate-950/60 px-2 py-0.5 font-mono text-[10px] font-semibold text-amber-200">
-                      PCI Last-4
+                    <span className="shrink-0 rounded-md bg-white/80 px-2 py-0.5 text-[10px] font-semibold text-amber-700 dark:bg-slate-950/60 dark:text-amber-200">
+                      Verified Receipts
                     </span>
                   </button>
                 );
@@ -861,7 +867,7 @@ export function SpotlightBento() {
             </div>
           </div>
         </div>
-      </SpotlightCard>
+      </SpotlightTile>
     </div>
   );
 }
