@@ -1,0 +1,33 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:smsdb;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH;DB_CLOSE_DELAY=-1
+    driver-class-name: org.h2.Driver
+    username: sa
+    password: ""
+    hikari:
+      maximum-pool-size: 5
+      minimum-idle: 1
+      data-source-properties: {}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: create-drop
+    database-platform: org.hibernate.dialect.H2Dialect
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+
+app:
+  jwt:
+    secret: VGVzdFNlY3JldEtleUZvclN0dWRlbnRNYW5hZ2VtZW50U3lzdGVtVGVzdHMyMDI2IQ==
+    expiration-ms: 3600000
+  cors:
+    allowed-origins: http://localhost:3000
+  seed:
+    enabled: false
+
+logging:
+  level:
+    com.gamage.sms: WARN
+    org.springframework.security: WARN
