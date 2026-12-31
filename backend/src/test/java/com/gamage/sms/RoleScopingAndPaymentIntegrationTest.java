@@ -279,6 +279,17 @@ class RoleScopingAndPaymentIntegrationTest {
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + instructorAToken))
                 .andExpect(status().isForbidden());
 
+        // Reverse isolation: Instructor B sees ONLY Student 2 and gets 403 on Student 1
+        mockMvc.perform(get("/api/students")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + instructorBToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content", hasSize(1)))
+                .andExpect(jsonPath("$.content[0].id").value(student2Id));
+
+        mockMvc.perform(get("/api/students/" + student1Id)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + instructorBToken))
+                .andExpect(status().isForbidden());
+
         mockMvc.perform(put("/api/students/" + student2Id)
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + instructorAToken)
                         .contentType(MediaType.APPLICATION_JSON)
