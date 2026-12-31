@@ -90,14 +90,16 @@ function StudentsDirectoryContent() {
   const [deleting, setDeleting] = useState(false);
   const requestIdRef = useRef(0);
 
-  // Debounce search input
+  // Debounce search input without scheduling a redundant timer on mount
   useEffect(() => {
+    const trimmed = searchInput.trim();
+    if (trimmed === debouncedSearch) return;
     const timer = window.setTimeout(() => {
-      setDebouncedSearch(searchInput.trim());
+      setDebouncedSearch(trimmed);
       setPage(0);
     }, 320);
     return () => window.clearTimeout(timer);
-  }, [searchInput]);
+  }, [searchInput, debouncedSearch]);
 
   const fetchStudents = useCallback(async () => {
     const reqId = ++requestIdRef.current;
@@ -188,7 +190,7 @@ function StudentsDirectoryContent() {
       }
     >
       {/* Filters Toolbar */}
-      <div className="mb-5 flex flex-col gap-3 rounded-2xl border border-slate-200/90 bg-white p-4 shadow-card sm:flex-row sm:items-center sm:justify-between">
+      <div className="glass-panel mb-5 flex flex-col gap-3 rounded-2xl p-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="relative flex-1">
           <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input
@@ -252,6 +254,7 @@ function StudentsDirectoryContent() {
                 type="button"
                 onClick={() => {
                   setSearchInput("");
+                  setDebouncedSearch("");
                   setStatusFilter("ALL");
                   setPage(0);
                 }}
@@ -272,7 +275,7 @@ function StudentsDirectoryContent() {
           }
         />
       ) : (
-        <div className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-card">
+        <div className="glass-panel overflow-hidden rounded-2xl">
           {/* Desktop Table */}
           <div className="hidden overflow-x-auto md:block">
             <table className="w-full border-collapse text-left text-sm">

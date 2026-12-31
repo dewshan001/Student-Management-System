@@ -31,6 +31,10 @@ import { StudentDashboardView } from "@/components/dashboard/StudentDashboardVie
 import { StudentStatusBadge } from "@/components/ui/Badge";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { Skeleton } from "@/components/ui/Skeleton";
+import {
+  StaggerContainer,
+  StaggerItem,
+} from "@/components/ui/MotionPrimitives";
 import type { DashboardStatsDto, StudentStatus } from "@/types/api";
 
 const STATUS_BAR_COLORS: Record<StudentStatus, string> = {
@@ -272,44 +276,44 @@ function StaffDashboardContent() {
       ) : stats ? (
         <div className="space-y-6">
           {/* KPI Cards */}
-          <section
-            aria-label="Key Performance Indicators"
+          <StaggerContainer
             className={`grid grid-cols-1 gap-4 sm:grid-cols-2 ${
-              isInstructor ? "lg:grid-cols-3 xl:grid-cols-5" : "lg:grid-cols-3 xl:grid-cols-4"
+              isInstructor
+                ? "lg:grid-cols-3 xl:grid-cols-5"
+                : "lg:grid-cols-3 xl:grid-cols-4"
             }`}
           >
-            {kpiCards.map((card) => {
+            {kpiCards.map((card, idx) => {
               const Icon = card.icon;
               return (
-                <div
-                  key={card.label}
-                  className="group rounded-2xl border border-slate-200/90 bg-white p-5 shadow-card transition-all duration-200 hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-card-hover"
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                        {card.label}
-                      </p>
-                      <p className="mt-2 font-display text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
-                        {card.value}
-                      </p>
+                <StaggerItem key={card.label} index={idx}>
+                  <div className="glass-card group h-full rounded-2xl p-5">
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                          {card.label}
+                        </p>
+                        <p className="mt-2 font-display text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+                          {card.value}
+                        </p>
+                      </div>
+                      <div
+                        className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ring-1 ring-inset ${card.accent}`}
+                      >
+                        <Icon className="h-5 w-5" />
+                      </div>
                     </div>
-                    <div
-                      className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ring-1 ring-inset ${card.accent}`}
-                    >
-                      <Icon className="h-5 w-5" />
-                    </div>
+                    <p className="mt-3 text-xs text-slate-500">{card.helper}</p>
                   </div>
-                  <p className="mt-3 text-xs text-slate-500">{card.helper}</p>
-                </div>
+                </StaggerItem>
               );
             })}
-          </section>
+          </StaggerContainer>
 
           {/* Breakdown Charts */}
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
             {/* Students by Status */}
-            <section className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-card lg:col-span-5">
+            <section className="glass-panel rounded-2xl p-6 lg:col-span-5">
               <div className="flex items-center justify-between">
                 <div>
                   <h2 className="font-display text-base font-bold text-slate-900">
@@ -359,7 +363,7 @@ function StaffDashboardContent() {
             </section>
 
             {/* Top Courses / Capacity Utilization */}
-            <section className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-card lg:col-span-7">
+            <section className="glass-panel rounded-2xl p-6 lg:col-span-7">
               <div className="flex items-center justify-between gap-4">
                 <div>
                   <h2 className="font-display text-base font-bold text-slate-900">
@@ -432,7 +436,7 @@ function StaffDashboardContent() {
           </div>
 
           {/* Recent Students Table */}
-          <section className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-card">
+          <section className="overflow-hidden glass-panel rounded-2xl">
             <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
               <div>
                 <h2 className="font-display text-base font-bold text-slate-900">

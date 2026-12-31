@@ -32,6 +32,10 @@ import {
 } from "@/components/ui/Badge";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { Skeleton } from "@/components/ui/Skeleton";
+import {
+  StaggerContainer,
+  StaggerItem,
+} from "@/components/ui/MotionPrimitives";
 import { PaymentEnrollModal } from "@/components/payments/PaymentEnrollModal";
 import type { CourseDto, StudentDashboardDto } from "@/types/api";
 
@@ -165,11 +169,11 @@ export function StudentDashboardView() {
       ) : dashboard ? (
         <div className="space-y-6">
           {/* Personal Student Header */}
-          <section className="rounded-2xl border border-indigo-100 bg-gradient-to-r from-indigo-600 via-indigo-600 to-violet-600 p-6 text-white shadow-card">
-            <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+          <section className="aurora-hero relative overflow-hidden rounded-3xl p-6 text-white shadow-xl">
+            <div className="relative z-10 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
               <div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 font-mono text-xs font-semibold text-white ring-1 ring-inset ring-white/25">
+                  <span className="glass-dark inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-mono text-xs font-semibold text-white">
                     <GraduationCap className="h-3.5 w-3.5" />
                     {dashboard.student.studentCode}
                   </span>
@@ -192,7 +196,7 @@ export function StudentDashboardView() {
               <div className="flex flex-wrap items-center gap-2.5">
                 <Link
                   href="/courses"
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-white px-4 py-2.5 text-xs font-bold text-indigo-700 shadow-sm transition-colors hover:bg-indigo-50"
+                  className="btn-modern glass-sweep inline-flex items-center gap-1.5 rounded-xl bg-white px-4 py-2.5 text-xs font-bold text-indigo-700 shadow-sm hover:bg-indigo-50"
                 >
                   <BookOpen className="h-4 w-4" />
                   Browse Courses
@@ -200,7 +204,7 @@ export function StudentDashboardView() {
                 </Link>
                 <Link
                   href="/payments"
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-white/25 bg-white/10 px-4 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-white/20"
+                  className="btn-modern glass-dark inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-semibold text-white hover:bg-white/20"
                 >
                   <Receipt className="h-4 w-4" />
                   My Receipts
@@ -210,40 +214,36 @@ export function StudentDashboardView() {
           </section>
 
           {/* 4 Student-Focused KPI Cards ONLY */}
-          <section
-            aria-label="My Academic Summary"
-            className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
-          >
-            {kpiCards.map((card) => {
+          <StaggerContainer className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            {kpiCards.map((card, idx) => {
               const Icon = card.icon;
               return (
-                <div
-                  key={card.label}
-                  className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-card transition-all duration-200 hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-card-hover"
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                        {card.label}
-                      </p>
-                      <p className="mt-2 font-display text-3xl font-bold tracking-tight text-slate-900">
-                        {card.value}
-                      </p>
+                <StaggerItem key={card.label} index={idx}>
+                  <div className="glass-card h-full rounded-2xl p-5">
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                          {card.label}
+                        </p>
+                        <p className="mt-2 font-display text-3xl font-bold tracking-tight text-slate-900">
+                          {card.value}
+                        </p>
+                      </div>
+                      <div
+                        className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ring-1 ring-inset ${card.accent}`}
+                      >
+                        <Icon className="h-5 w-5" />
+                      </div>
                     </div>
-                    <div
-                      className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ring-1 ring-inset ${card.accent}`}
-                    >
-                      <Icon className="h-5 w-5" />
-                    </div>
+                    <p className="mt-3 text-xs text-slate-500">{card.helper}</p>
                   </div>
-                  <p className="mt-3 text-xs text-slate-500">{card.helper}</p>
-                </div>
+                </StaggerItem>
               );
             })}
-          </section>
+          </StaggerContainer>
 
           {/* My Enrolled Courses */}
-          <section className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-card">
+          <section className="overflow-hidden glass-panel rounded-2xl">
             <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
               <div>
                 <h2 className="font-display text-base font-bold text-slate-900">
@@ -332,7 +332,7 @@ export function StudentDashboardView() {
           </section>
 
           {/* Available Courses to Enroll */}
-          <section className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-card">
+          <section className="glass-panel rounded-2xl p-6">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 className="font-display text-base font-bold text-slate-900">
@@ -440,7 +440,7 @@ export function StudentDashboardView() {
           </section>
 
           {/* My Recent Payments */}
-          <section className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-card">
+          <section className="overflow-hidden glass-panel rounded-2xl">
             <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
               <div>
                 <h2 className="font-display text-base font-bold text-slate-900">

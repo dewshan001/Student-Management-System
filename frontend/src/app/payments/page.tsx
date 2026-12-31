@@ -157,7 +157,7 @@ function PaymentsContent() {
           isAdmin ? "xl:grid-cols-4" : isInstructor ? "lg:grid-cols-3" : ""
         }`}
       >
-        <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-card">
+        <div className="glass-card rounded-2xl p-5">
           <div className="flex items-start justify-between gap-3">
             <div>
               <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
@@ -184,7 +184,7 @@ function PaymentsContent() {
           </p>
         </div>
 
-        <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-card">
+        <div className="glass-card rounded-2xl p-5">
           <div className="flex items-start justify-between gap-3">
             <div>
               <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
@@ -205,7 +205,7 @@ function PaymentsContent() {
         </div>
 
         {isInstructor && (
-          <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-card">
+          <div className="glass-card rounded-2xl p-5">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
@@ -227,7 +227,7 @@ function PaymentsContent() {
 
         {isAdmin && (
           <>
-            <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-card">
+            <div className="glass-card rounded-2xl p-5">
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
@@ -246,7 +246,7 @@ function PaymentsContent() {
               </p>
             </div>
 
-            <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-card">
+            <div className="glass-card rounded-2xl p-5">
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
@@ -269,7 +269,7 @@ function PaymentsContent() {
       </div>
 
       {/* Filters Toolbar */}
-      <div className="mb-5 flex flex-col gap-3 rounded-2xl border border-slate-200/90 bg-white p-4 shadow-card sm:flex-row sm:items-center sm:justify-between">
+      <div className="mb-5 flex flex-col gap-3 glass-panel rounded-2xl p-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="relative flex-1">
           <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input
@@ -365,7 +365,7 @@ function PaymentsContent() {
           }
         />
       ) : (
-        <div className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-card">
+        <div className="glass-panel overflow-hidden rounded-2xl">
           {/* Desktop Table */}
           <div className="hidden overflow-x-auto md:block">
             <table className="w-full min-w-[780px] border-collapse text-left text-sm">

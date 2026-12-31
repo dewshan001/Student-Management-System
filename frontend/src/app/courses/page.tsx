@@ -66,19 +66,24 @@ function CoursesContent() {
   const [deletingCourse, setDeletingCourse] = useState<CourseDto | null>(null);
   const [deleting, setDeleting] = useState(false);
   const requestIdRef = useRef(0);
+  const prevRoleRef = useRef(user?.role);
 
   useEffect(() => {
+    if (prevRoleRef.current === user?.role) return;
+    prevRoleRef.current = user?.role;
     setMineOnly(user?.role === "INSTRUCTOR");
     setPage(0);
   }, [user?.role]);
 
   useEffect(() => {
+    const trimmed = searchInput.trim();
+    if (trimmed === debouncedSearch) return;
     const timer = window.setTimeout(() => {
-      setDebouncedSearch(searchInput.trim());
+      setDebouncedSearch(trimmed);
       setPage(0);
     }, 320);
     return () => window.clearTimeout(timer);
-  }, [searchInput]);
+  }, [searchInput, debouncedSearch]);
 
   const fetchCourses = useCallback(async () => {
     const reqId = ++requestIdRef.current;
@@ -308,7 +313,7 @@ function CoursesContent() {
       )}
 
       {/* Toolbar */}
-      <div className="mb-5 flex flex-col gap-3 rounded-2xl border border-slate-200/90 bg-white p-4 shadow-card sm:flex-row sm:items-center sm:justify-between">
+      <div className="mb-5 flex flex-col gap-3 glass-panel rounded-2xl p-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="relative flex-1">
           <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input
@@ -405,6 +410,7 @@ function CoursesContent() {
                 type="button"
                 onClick={() => {
                   setSearchInput("");
+                  setDebouncedSearch("");
                   setStatusFilter("ALL");
                   setPage(0);
                 }}
@@ -454,7 +460,7 @@ function CoursesContent() {
                 return (
                   <article
                     key={course.id}
-                    className="flex flex-col justify-between rounded-2xl border border-slate-200/90 bg-white p-5 shadow-card transition-all duration-200 hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-card-hover"
+                    className="glass-card flex flex-col justify-between rounded-2xl p-5"
                   >
                     <div>
                       <div className="flex items-start justify-between gap-2">
@@ -573,7 +579,7 @@ function CoursesContent() {
               })}
             </div>
           ) : (
-            <div className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-card">
+            <div className="glass-panel overflow-hidden rounded-2xl">
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[840px] border-collapse text-left text-sm">
                   <thead>
@@ -703,7 +709,7 @@ function CoursesContent() {
           )}
 
           {data && data.totalElements > 0 && (
-            <div className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-card">
+            <div className="glass-panel overflow-hidden rounded-2xl">
               <Pagination
                 page={data.page}
                 size={data.size}

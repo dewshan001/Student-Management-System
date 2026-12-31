@@ -9,6 +9,7 @@ import React, {
   useRef,
   useState,
 } from "react";
+import { AnimatePresence, m } from "motion/react";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -16,6 +17,7 @@ import {
   X,
   XCircle,
 } from "lucide-react";
+import { SPRING_SNAPPY } from "@/components/ui/MotionPrimitives";
 
 export type ToastVariant = "success" | "error" | "info" | "warning";
 
@@ -38,22 +40,22 @@ const ToastContext = createContext<ToastContextValue | undefined>(undefined);
 
 const VARIANT_STYLES: Record<
   ToastVariant,
-  { container: string; icon: React.ReactNode }
+  { ring: string; icon: React.ReactNode }
 > = {
   success: {
-    container: "border-emerald-200 bg-white text-slate-900",
+    ring: "border-emerald-200/90",
     icon: <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" />,
   },
   error: {
-    container: "border-rose-200 bg-white text-slate-900",
+    ring: "border-rose-200/90",
     icon: <XCircle className="h-5 w-5 shrink-0 text-rose-600" />,
   },
   warning: {
-    container: "border-amber-200 bg-white text-slate-900",
+    ring: "border-amber-200/90",
     icon: <AlertTriangle className="h-5 w-5 shrink-0 text-amber-600" />,
   },
   info: {
-    container: "border-indigo-200 bg-white text-slate-900",
+    ring: "border-indigo-200/90",
     icon: <Info className="h-5 w-5 shrink-0 text-indigo-600" />,
   },
 };
@@ -82,7 +84,10 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   const toast = useCallback(
     ({ title, description, variant }: Omit<ToastItem, "id">) => {
       const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-      setToasts((prev) => [...prev.slice(-3), { id, title, description, variant }]);
+      setToasts((prev) => [
+        ...prev.slice(-3),
+        { id, title, description, variant },
+      ]);
       const timer = window.setTimeout(() => {
         timersRef.current.delete(id);
         setToasts((prev) => prev.filter((t) => t.id !== id));
@@ -115,36 +120,43 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
         aria-atomic="true"
         className="pointer-events-none fixed bottom-4 right-4 z-50 flex w-full max-w-sm flex-col gap-2.5 px-4 sm:px-0"
       >
-        {toasts.map((item) => {
-          const style = VARIANT_STYLES[item.variant];
-          return (
-            <div
-              key={item.id}
-              role="status"
-              className={`pointer-events-auto flex items-start gap-3 rounded-xl border p-3.5 shadow-lg animate-toast-in ${style.container}`}
-            >
-              <div className="mt-0.5">{style.icon}</div>
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-semibold text-slate-900">
-                  {item.title}
-                </p>
-                {item.description && (
-                  <p className="mt-0.5 text-xs leading-relaxed text-slate-600">
-                    {item.description}
-                  </p>
-                )}
-              </div>
-              <button
-                type="button"
-                onClick={() => dismiss(item.id)}
-                aria-label="Dismiss notification"
-                className="rounded-lg p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600"
+        <AnimatePresence mode="popLayout">
+          {toasts.map((item) => {
+            const style = VARIANT_STYLES[item.variant];
+            return (
+              <m.div
+                key={item.id}
+                layout
+                initial={{ opacity: 0, x: 24, scale: 0.96 }}
+                animate={{ opacity: 1, x: 0, scale: 1 }}
+                exit={{ opacity: 0, x: 20, scale: 0.96 }}
+                transition={SPRING_SNAPPY}
+                role="status"
+                className={`glass-panel pointer-events-auto flex items-start gap-3 rounded-2xl p-3.5 text-slate-900 ${style.ring}`}
               >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-          );
-        })}
+                <div className="mt-0.5">{style.icon}</div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-semibold text-slate-900">
+                    {item.title}
+                  </p>
+                  {item.description && (
+                    <p className="mt-0.5 text-xs leading-relaxed text-slate-600">
+                      {item.description}
+                    </p>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => dismiss(item.id)}
+                  aria-label="Dismiss notification"
+                  className="rounded-lg p-1 text-slate-400 transition-colors hover:bg-slate-100/80 hover:text-slate-600"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </m.div>
+            );
+          })}
+        </AnimatePresence>
       </div>
     </ToastContext.Provider>
   );

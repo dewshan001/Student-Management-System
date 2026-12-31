@@ -5,14 +5,15 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   AlertCircle,
+  ArrowLeft,
   ArrowRight,
   BookOpen,
+  CreditCard,
   Eye,
   EyeOff,
   GraduationCap,
   Loader2,
   ShieldCheck,
-  Users,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useToast } from "@/context/ToastContext";
@@ -26,7 +27,7 @@ const DEMO_ACCOUNTS = [
     password: "Admin@123",
     badge: "Full RBAC",
     style:
-      "border-indigo-200 bg-indigo-50/70 text-indigo-800 hover:bg-indigo-100/80",
+      "border-indigo-200/90 bg-indigo-50/75 text-indigo-800 hover:bg-indigo-100/85",
   },
   {
     label: "Instructor",
@@ -34,7 +35,7 @@ const DEMO_ACCOUNTS = [
     password: "Instructor@123",
     badge: "My Courses & Grades",
     style:
-      "border-amber-200 bg-amber-50/70 text-amber-800 hover:bg-amber-100/80",
+      "border-amber-200/90 bg-amber-50/75 text-amber-800 hover:bg-amber-100/85",
   },
   {
     label: "Student",
@@ -42,7 +43,7 @@ const DEMO_ACCOUNTS = [
     password: "Student@123",
     badge: "Pay & Enroll",
     style:
-      "border-emerald-200 bg-emerald-50/70 text-emerald-800 hover:bg-emerald-100/80",
+      "border-emerald-200/90 bg-emerald-50/75 text-emerald-800 hover:bg-emerald-100/85",
   },
 ] as const;
 
@@ -57,6 +58,25 @@ export default function LoginPage() {
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const demoParam = new URLSearchParams(window.location.search)
+      .get("demo")
+      ?.trim()
+      .toLowerCase();
+    if (!demoParam) return;
+
+    const matched = DEMO_ACCOUNTS.find(
+      (account) => account.label.toLowerCase() === demoParam
+    );
+    if (matched) {
+      setEmail(matched.email);
+      setPassword(matched.password);
+      setFieldErrors({});
+      setFormError(null);
+    }
+  }, []);
 
   useEffect(() => {
     if (!authLoading && user) {
@@ -110,77 +130,71 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="grid min-h-screen bg-[#F8FAFC] lg:grid-cols-12">
-      {/* Left Brand Showcase (Desktop) */}
-      <div className="relative hidden flex-col justify-between overflow-hidden bg-slate-900 p-12 text-white lg:col-span-5 lg:flex">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -right-24 -top-24 h-80 w-80 rounded-full bg-indigo-500/25 blur-3xl"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -bottom-24 -left-24 h-80 w-80 rounded-full bg-indigo-600/20 blur-3xl"
-        />
-
-        <div className="relative z-10 flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-500 text-white shadow-lg">
-            <GraduationCap className="h-6 w-6" />
-          </div>
-          <div>
-            <p className="font-display text-lg font-bold tracking-tight">
-              ScholarOS
-            </p>
-            <p className="text-xs text-slate-400">
-              Academic Operations Platform
-            </p>
-          </div>
+    <div className="aurora-canvas grid min-h-screen lg:grid-cols-12">
+      {/* Left Aurora Glass Showcase (Desktop) */}
+      <div className="aurora-hero relative hidden flex-col justify-between overflow-hidden p-12 text-white lg:col-span-5 lg:flex">
+        <div className="relative z-10 flex items-center justify-between">
+          <Link href="/" className="group flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-sky-400 text-white shadow-lg shadow-indigo-500/30 transition-transform group-hover:scale-105">
+              <GraduationCap className="h-6 w-6" />
+            </div>
+            <div>
+              <p className="font-display text-lg font-bold tracking-tight">
+                ScholarOS
+              </p>
+              <p className="text-xs text-slate-300">
+                Academic Operations Platform
+              </p>
+            </div>
+          </Link>
         </div>
 
-        <div className="relative z-10 space-y-6">
-          <div className="inline-flex items-center gap-2 rounded-full border border-indigo-400/30 bg-indigo-500/15 px-3 py-1 text-xs font-medium text-indigo-200">
+        <div className="animate-reveal relative z-10 space-y-6">
+          <div className="glass-dark inline-flex items-center gap-2 rounded-full px-3.5 py-1 text-xs font-medium text-indigo-100">
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
             Role-Based Student Management
           </div>
           <h1 className="font-display text-3xl font-bold leading-tight tracking-tight text-white">
-            Manage students, courses, and enrollments with clarity.
+            Manage students, courses, and paid enrollments with clarity.
           </h1>
           <p className="text-sm leading-relaxed text-slate-300">
-            Real-time analytics, instant seat-capacity tracking, academic GPA
-            monitoring, and secure JWT role-based workflows in one unified
-            workspace.
+            Real-time analytics, instant course checkout receipts, scoped
+            instructor rosters, and secure JWT role-based access in one frosted
+            modern workspace.
           </p>
 
           <div className="grid grid-cols-1 gap-3 pt-2">
-            <div className="flex items-start gap-3 rounded-xl border border-white/10 bg-white/5 p-3.5">
-              <Users className="mt-0.5 h-5 w-5 shrink-0 text-indigo-300" />
+            <div className="glass-dark flex items-start gap-3 rounded-2xl p-3.5">
+              <CreditCard className="mt-0.5 h-5 w-5 shrink-0 text-emerald-300" />
               <div>
                 <p className="text-sm font-semibold text-white">
-                  Unified Student Directory
+                  Paid Course Self-Enrollment
                 </p>
-                <p className="text-xs text-slate-400">
-                  Instant search, status filtering, and one-click enrollment
-                  management.
+                <p className="text-xs text-slate-300">
+                  Students pay tuition and unlock verified course enrollment
+                  instantly.
                 </p>
               </div>
             </div>
-            <div className="flex items-start gap-3 rounded-xl border border-white/10 bg-white/5 p-3.5">
-              <BookOpen className="mt-0.5 h-5 w-5 shrink-0 text-emerald-300" />
+            <div className="glass-dark flex items-start gap-3 rounded-2xl p-3.5">
+              <BookOpen className="mt-0.5 h-5 w-5 shrink-0 text-sky-300" />
               <div>
                 <p className="text-sm font-semibold text-white">
-                  Live Course Capacity
+                  Instructor-Scoped Rosters
                 </p>
-                <p className="text-xs text-slate-400">
-                  Track open seats, roster grades, and department utilization.
+                <p className="text-xs text-slate-300">
+                  Faculty see only students enrolled in their assigned classes
+                  and manage grades live.
                 </p>
               </div>
             </div>
-            <div className="flex items-start gap-3 rounded-xl border border-white/10 bg-white/5 p-3.5">
+            <div className="glass-dark flex items-start gap-3 rounded-2xl p-3.5">
               <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-amber-300" />
               <div>
                 <p className="text-sm font-semibold text-white">
                   Granular RBAC Security
                 </p>
-                <p className="text-xs text-slate-400">
+                <p className="text-xs text-slate-300">
                   Dedicated Admin, Instructor, and Student access boundaries.
                 </p>
               </div>
@@ -189,33 +203,37 @@ export default function LoginPage() {
         </div>
 
         <p className="relative z-10 text-xs text-slate-400">
-          Student Enrollment System · Academic SaaS Suite
+          ScholarOS · Next.js 15 + Spring Boot + Supabase PostgreSQL
         </p>
       </div>
 
-      {/* Right Login Card */}
+      {/* Right Frosted Glass Login Card */}
       <div className="flex flex-col items-center justify-center px-4 py-10 sm:px-6 lg:col-span-7 lg:px-12">
-        <div className="w-full max-w-md">
-          <div className="mb-8 flex items-center justify-center gap-2.5 lg:hidden">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-sm">
-              <GraduationCap className="h-5 w-5" />
-            </div>
-            <div>
-              <span className="block font-display text-lg font-bold text-slate-900">
+        <div className="animate-reveal-delay-1 w-full max-w-md">
+          <div className="mb-5 flex items-center justify-between">
+            <Link
+              href="/"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 transition-colors hover:text-indigo-600"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              Back to Homepage
+            </Link>
+            <div className="flex items-center gap-2 lg:hidden">
+              <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-600 to-sky-500 text-white shadow-sm">
+                <GraduationCap className="h-4 w-4" />
+              </div>
+              <span className="font-display text-sm font-bold text-slate-900">
                 ScholarOS
-              </span>
-              <span className="block text-xs text-slate-500">
-                Student Enrollment System
               </span>
             </div>
           </div>
 
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-card sm:p-8">
+          <div className="glass-panel rounded-3xl p-6 sm:p-8">
             <div>
               <h2 className="font-display text-2xl font-bold tracking-tight text-slate-900">
                 Sign in to your account
               </h2>
-              <p className="mt-1.5 text-sm text-slate-500">
+              <p className="mt-1.5 text-sm text-slate-600">
                 Enter your university credentials or choose a demo account below.
               </p>
             </div>
@@ -223,7 +241,7 @@ export default function LoginPage() {
             {formError && (
               <div
                 role="alert"
-                className="mt-5 flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-3 text-sm text-rose-700"
+                className="mt-5 flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50/90 px-3.5 py-3 text-sm text-rose-700"
               >
                 <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
                 <span>{formError}</span>
@@ -248,10 +266,10 @@ export default function LoginPage() {
                     setEmail(e.target.value);
                     setFieldErrors((prev) => ({ ...prev, email: "" }));
                   }}
-                  className={`mt-1.5 block w-full rounded-xl border bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 transition-colors focus:outline-none focus:ring-2 ${
+                  className={`mt-1.5 block w-full rounded-xl border bg-white/85 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 transition-colors focus:bg-white focus:outline-none focus:ring-2 ${
                     fieldErrors.email
                       ? "border-rose-300 focus:border-rose-400 focus:ring-rose-200"
-                      : "border-slate-200 focus:border-indigo-500 focus:ring-indigo-100"
+                      : "border-slate-200/90 focus:border-indigo-500 focus:ring-indigo-100"
                   }`}
                 />
                 {fieldErrors.email && (
@@ -279,10 +297,10 @@ export default function LoginPage() {
                       setPassword(e.target.value);
                       setFieldErrors((prev) => ({ ...prev, password: "" }));
                     }}
-                    className={`block w-full rounded-xl border bg-white py-2.5 pl-3.5 pr-10 text-sm text-slate-900 placeholder:text-slate-400 transition-colors focus:outline-none focus:ring-2 ${
+                    className={`block w-full rounded-xl border bg-white/85 py-2.5 pl-3.5 pr-10 text-sm text-slate-900 placeholder:text-slate-400 transition-colors focus:bg-white focus:outline-none focus:ring-2 ${
                       fieldErrors.password
                         ? "border-rose-300 focus:border-rose-400 focus:ring-rose-200"
-                        : "border-slate-200 focus:border-indigo-500 focus:ring-indigo-100"
+                        : "border-slate-200/90 focus:border-indigo-500 focus:ring-indigo-100"
                     }`}
                   />
                   <button
@@ -308,7 +326,7 @@ export default function LoginPage() {
               <button
                 type="submit"
                 disabled={submitting}
-                className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-all hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
+                className="btn-modern glass-sweep mt-2 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-sky-600 px-4 py-2.5 text-sm font-semibold text-white shadow-md shadow-indigo-500/20 hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {submitting ? (
                   <>
@@ -325,7 +343,7 @@ export default function LoginPage() {
             </form>
 
             {/* Demo Credentials Helper */}
-            <div className="mt-6 border-t border-slate-100 pt-5">
+            <div className="mt-6 border-t border-slate-200/70 pt-5">
               <div className="flex items-center justify-between">
                 <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
                   Demo Credentials
@@ -342,7 +360,7 @@ export default function LoginPage() {
                     onClick={() =>
                       applyDemoCredentials(demo.email, demo.password)
                     }
-                    className={`flex flex-col items-start rounded-xl border px-3 py-2 text-left transition-colors ${demo.style}`}
+                    className={`btn-modern flex flex-col items-start rounded-xl border px-3 py-2 text-left ${demo.style}`}
                   >
                     <span className="text-xs font-bold">{demo.label}</span>
                     <span className="mt-0.5 text-[10px] opacity-80">
