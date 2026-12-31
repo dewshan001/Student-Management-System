@@ -112,9 +112,9 @@ Student_Enroll_System/
 |---|---|---|---|
 | `SPRING_PROFILES_ACTIVE` | Optional | `default` | Active Spring profile (`prod` for cloud, `test` for H2 tests) |
 | `SERVER_PORT` | Optional | `8080` | Server HTTP port (`PORT` is automatically honored in Docker/Render) |
-| `DB_URL` | **Yes** | — | JDBC PostgreSQL URL (use Session Pooler `?sslmode=require&prepareThreshold=0` on IPv4 hosts) |
-| `DB_USERNAME` | **Yes** | — | Database user (`postgres.<project-ref>` for Supabase Session Pooler) |
-| `DB_PASSWORD` | **Yes** | — | Database password (`<your-supabase-password>`) |
+| `SMS_DB_URL` (or `DB_URL`) | **Yes** | — | JDBC PostgreSQL URL (`SMS_DB_*` takes precedence over global OS `DB_*` env vars; use Session Pooler `?sslmode=require&prepareThreshold=0` on IPv4 hosts) |
+| `SMS_DB_USERNAME` (or `DB_USERNAME`) | **Yes** | — | Database user (`postgres.<project-ref>` for Supabase Session Pooler, or `postgres` for Direct) |
+| `SMS_DB_PASSWORD` (or `DB_PASSWORD`) | **Yes** | — | Database password (`<your-supabase-password>`) |
 | `JWT_SECRET` | **Yes** | — | Secret signing key (>= 32 characters for HS256) |
 | `JWT_EXPIRATION_MS` | Optional | `86400000` | JWT token lifetime in milliseconds (24 hours) |
 | `CORS_ALLOWED_ORIGINS` | **Yes** | `http://localhost:3000` | Comma-separated allowed frontend origins |

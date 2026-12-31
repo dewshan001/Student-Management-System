@@ -4,9 +4,9 @@ spring:
   config:
     import: optional:file:.env[.properties]
   datasource:
-    url: ${DB_URL:jdbc:postgresql://localhost:5432/postgres}
-    username: ${DB_USERNAME:postgres}
-    password: ${DB_PASSWORD:postgres}
+    url: ${SMS_DB_URL:${DB_URL:jdbc:postgresql://localhost:5432/postgres}}
+    username: ${SMS_DB_USERNAME:${DB_USERNAME:postgres}}
+    password: ${SMS_DB_PASSWORD:${DB_PASSWORD:postgres}}
     driver-class-name: org.postgresql.Driver
     hikari:
       pool-name: SmsHikariPool
