@@ -3,6 +3,7 @@ package com.gamage.sms.config;
 import com.gamage.sms.entity.*;
 import com.gamage.sms.repository.CourseRepository;
 import com.gamage.sms.repository.EnrollmentRepository;
+import com.gamage.sms.repository.PaymentRepository;
 import com.gamage.sms.repository.StudentRepository;
 import com.gamage.sms.repository.UserRepository;
 import org.slf4j.Logger;
@@ -31,6 +32,7 @@ public class DataSeeder implements CommandLineRunner {
     private final StudentRepository studentRepository;
     private final CourseRepository courseRepository;
     private final EnrollmentRepository enrollmentRepository;
+    private final PaymentRepository paymentRepository;
     private final PasswordEncoder passwordEncoder;
 
     public DataSeeder(
@@ -39,6 +41,7 @@ public class DataSeeder implements CommandLineRunner {
             StudentRepository studentRepository,
             CourseRepository courseRepository,
             EnrollmentRepository enrollmentRepository,
+            PaymentRepository paymentRepository,
             PasswordEncoder passwordEncoder
     ) {
         this.seedEnabled = seedEnabled;
@@ -46,6 +49,7 @@ public class DataSeeder implements CommandLineRunner {
         this.studentRepository = studentRepository;
         this.courseRepository = courseRepository;
         this.enrollmentRepository = enrollmentRepository;
+        this.paymentRepository = paymentRepository;
         this.passwordEncoder = passwordEncoder;
     }
 
@@ -57,9 +61,12 @@ public class DataSeeder implements CommandLineRunner {
         }
 
         seedUsers();
-        List<Student> students = seedStudents();
-        List<Course> courses = seedCourses();
-        seedEnrollments(students, courses);
+        User instructorUser = userRepository.findByEmailIgnoreCase("instructor@sms.edu").orElse(null);
+        User studentUser = userRepository.findByEmailIgnoreCase("student@sms.edu").orElse(null);
+
+        List<Student> students = seedStudents(studentUser);
+        List<Course> courses = seedCourses(instructorUser);
+        seedEnrollmentsAndPayments(students, courses);
     }
 
     private void seedUsers() {
@@ -75,63 +82,83 @@ public class DataSeeder implements CommandLineRunner {
         log.info("Seeded {} demo users", users.size());
     }
 
-    private List<Student> seedStudents() {
+    private List<Student> seedStudents(User demoStudentUser) {
         if (studentRepository.count() > 0) {
-            return studentRepository.findAll();
+            List<Student> existing = studentRepository.findAll();
+            if (demoStudentUser != null && studentRepository.findByUserId(demoStudentUser.getId()).isEmpty()) {
+                existing.stream()
+                        .filter(s -> "STU-2026-001".equalsIgnoreCase(s.getStudentCode()) && s.getUser() == null)
+                        .findFirst()
+                        .ifPresent(s -> {
+                            s.setUser(demoStudentUser);
+                            studentRepository.save(s);
+                        });
+            }
+            return existing;
         }
         List<Student> students = List.of(
                 buildStudent("STU-2026-001", "Amal", "Silva", "amal.silva@student.edu", "+94 77 123 4567",
-                        LocalDate.of(2003, 5, 14), "42 Galle Road, Colombo 03", LocalDate.of(2026, 1, 15), StudentStatus.ACTIVE, new BigDecimal("3.78")),
+                        LocalDate.of(2003, 5, 14), "42 Galle Road, Colombo 03", LocalDate.of(2026, 1, 15), StudentStatus.ACTIVE, new BigDecimal("3.78"), demoStudentUser),
                 buildStudent("STU-2026-002", "Nethmi", "Perera", "nethmi.perera@student.edu", "+94 71 234 5678",
-                        LocalDate.of(2004, 2, 22), "18 Kandy Road, Peradeniya", LocalDate.of(2026, 1, 16), StudentStatus.ACTIVE, new BigDecimal("3.92")),
+                        LocalDate.of(2004, 2, 22), "18 Kandy Road, Peradeniya", LocalDate.of(2026, 1, 16), StudentStatus.ACTIVE, new BigDecimal("3.92"), null),
                 buildStudent("STU-2026-003", "Kavindu", "Jayasinghe", "kavindu.jayasinghe@student.edu", "+94 76 345 6789",
-                        LocalDate.of(2002, 11, 9), "75 High Level Road, Nugegoda", LocalDate.of(2026, 1, 18), StudentStatus.ACTIVE, new BigDecimal("3.45")),
+                        LocalDate.of(2002, 11, 9), "75 High Level Road, Nugegoda", LocalDate.of(2026, 1, 18), StudentStatus.ACTIVE, new BigDecimal("3.45"), null),
                 buildStudent("STU-2026-004", "Aisha", "Rahman", "aisha.rahman@student.edu", "+94 77 456 7890",
-                        LocalDate.of(2003, 8, 3), "120 Duplication Road, Colombo 04", LocalDate.of(2026, 2, 1), StudentStatus.ACTIVE, new BigDecimal("3.86")),
+                        LocalDate.of(2003, 8, 3), "120 Duplication Road, Colombo 04", LocalDate.of(2026, 2, 1), StudentStatus.ACTIVE, new BigDecimal("3.86"), null),
                 buildStudent("STU-2026-005", "Tharindu", "Bandara", "tharindu.bandara@student.edu", "+94 70 567 8901",
-                        LocalDate.of(2001, 4, 19), "9 Temple Street, Kandy", LocalDate.of(2025, 9, 10), StudentStatus.GRADUATED, new BigDecimal("3.64")),
+                        LocalDate.of(2001, 4, 19), "9 Temple Street, Kandy", LocalDate.of(2025, 9, 10), StudentStatus.GRADUATED, new BigDecimal("3.64"), null),
                 buildStudent("STU-2026-006", "Dilini", "Wickramasinghe", "dilini.w@student.edu", "+94 77 678 9012",
-                        LocalDate.of(2004, 7, 27), "54 Beach Road, Matara", LocalDate.of(2026, 2, 10), StudentStatus.ACTIVE, new BigDecimal("3.51")),
+                        LocalDate.of(2004, 7, 27), "54 Beach Road, Matara", LocalDate.of(2026, 2, 10), StudentStatus.ACTIVE, new BigDecimal("3.51"), null),
                 buildStudent("STU-2026-007", "Shehan", "De Mel", "shehan.demel@student.edu", "+94 75 789 0123",
-                        LocalDate.of(2002, 12, 5), "31 Negombo Road, Wattala", LocalDate.of(2026, 2, 14), StudentStatus.INACTIVE, new BigDecimal("2.95")),
+                        LocalDate.of(2002, 12, 5), "31 Negombo Road, Wattala", LocalDate.of(2026, 2, 14), StudentStatus.INACTIVE, new BigDecimal("2.95"), null),
                 buildStudent("STU-2026-008", "Hasini", "Gunawardena", "hasini.g@student.edu", "+94 71 890 1234",
-                        LocalDate.of(2003, 3, 30), "88 Main Street, Galle", LocalDate.of(2026, 3, 1), StudentStatus.ACTIVE, new BigDecimal("3.71"))
+                        LocalDate.of(2003, 3, 30), "88 Main Street, Galle", LocalDate.of(2026, 3, 1), StudentStatus.ACTIVE, new BigDecimal("3.71"), null)
         );
         List<Student> saved = studentRepository.saveAll(students);
         log.info("Seeded {} sample students", saved.size());
         return saved;
     }
 
-    private List<Course> seedCourses() {
+    private List<Course> seedCourses(User demoInstructorUser) {
         if (courseRepository.count() > 0) {
-            return courseRepository.findAll();
+            List<Course> existing = courseRepository.findAll();
+            if (demoInstructorUser != null) {
+                for (Course c : existing) {
+                    if (("CS101".equalsIgnoreCase(c.getCourseCode()) || "SE301".equalsIgnoreCase(c.getCourseCode()))
+                            && c.getInstructorUser() == null) {
+                        c.setInstructorUser(demoInstructorUser);
+                        courseRepository.save(c);
+                    }
+                }
+            }
+            return existing;
         }
         List<Course> courses = List.of(
                 buildCourse("CS101", "Introduction to Computer Science",
                         "Foundational programming concepts, problem solving, and algorithmic thinking using modern languages.",
-                        3, "Computer Science", "Dr. Nimal Fernando", "Fall 2026", 40, CourseStatus.OPEN),
+                        3, "Computer Science", "Dr. Nimal Fernando", demoInstructorUser, "Fall 2026", 40, new BigDecimal("250.00"), CourseStatus.OPEN),
                 buildCourse("CS204", "Data Structures and Algorithms",
                         "Trees, graphs, hash tables, dynamic programming, and asymptotic complexity analysis.",
-                        4, "Computer Science", "Prof. Sanduni Rajapaksha", "Fall 2026", 35, CourseStatus.OPEN),
+                        4, "Computer Science", "Prof. Sanduni Rajapaksha", null, "Fall 2026", 35, new BigDecimal("320.00"), CourseStatus.OPEN),
                 buildCourse("SE301", "Enterprise Web Engineering",
                         "Full-stack engineering with Spring Boot, RESTful APIs, relational databases, and React/Next.js.",
-                        4, "Software Engineering", "Dr. Nimal Fernando", "Fall 2026", 30, CourseStatus.OPEN),
+                        4, "Software Engineering", "Dr. Nimal Fernando", demoInstructorUser, "Fall 2026", 30, new BigDecimal("350.00"), CourseStatus.OPEN),
                 buildCourse("DS210", "Database Systems and SQL",
                         "Relational modeling, normalization, transactions, indexing, and PostgreSQL performance tuning.",
-                        3, "Data Science", "Dr. Ruwan Senanayake", "Fall 2026", 35, CourseStatus.OPEN),
+                        3, "Data Science", "Dr. Ruwan Senanayake", null, "Fall 2026", 35, new BigDecimal("280.00"), CourseStatus.OPEN),
                 buildCourse("AI405", "Applied Machine Learning",
                         "Supervised and unsupervised learning, model evaluation, neural networks, and MLOps basics.",
-                        4, "Artificial Intelligence", "Prof. Chamari Silva", "Fall 2026", 25, CourseStatus.OPEN),
+                        4, "Artificial Intelligence", "Prof. Chamari Silva", null, "Fall 2026", 25, new BigDecimal("400.00"), CourseStatus.OPEN),
                 buildCourse("BM102", "Principles of Management",
                         "Organizational strategy, leadership principles, operations planning, and business ethics.",
-                        3, "Business Management", "Dr. Ajith Kumara", "Spring 2026", 50, CourseStatus.CLOSED)
+                        3, "Business Management", "Dr. Ajith Kumara", null, "Spring 2026", 50, new BigDecimal("200.00"), CourseStatus.CLOSED)
         );
         List<Course> saved = courseRepository.saveAll(courses);
         log.info("Seeded {} sample courses", saved.size());
         return saved;
     }
 
-    private void seedEnrollments(List<Student> students, List<Course> courses) {
+    private void seedEnrollmentsAndPayments(List<Student> students, List<Course> courses) {
         if (enrollmentRepository.count() > 0 || students.isEmpty() || courses.isEmpty()) {
             return;
         }
@@ -141,31 +168,53 @@ public class DataSeeder implements CommandLineRunner {
                 .collect(Collectors.toMap(Course::getCourseCode, Function.identity(), (a, b) -> a));
 
         List<Object[]> specs = List.of(
-                new Object[]{"STU-2026-001", "CS101", "A", EnrollmentStatus.ENROLLED},
-                new Object[]{"STU-2026-001", "SE301", "A-", EnrollmentStatus.ENROLLED},
-                new Object[]{"STU-2026-002", "CS101", "A", EnrollmentStatus.ENROLLED},
-                new Object[]{"STU-2026-002", "CS204", "A", EnrollmentStatus.ENROLLED},
-                new Object[]{"STU-2026-002", "AI405", "IP", EnrollmentStatus.ENROLLED},
-                new Object[]{"STU-2026-003", "CS204", "B+", EnrollmentStatus.ENROLLED},
-                new Object[]{"STU-2026-003", "DS210", "B", EnrollmentStatus.ENROLLED},
-                new Object[]{"STU-2026-004", "SE301", "A", EnrollmentStatus.ENROLLED},
-                new Object[]{"STU-2026-004", "DS210", "A-", EnrollmentStatus.ENROLLED},
-                new Object[]{"STU-2026-005", "BM102", "A-", EnrollmentStatus.COMPLETED},
-                new Object[]{"STU-2026-006", "CS101", "B+", EnrollmentStatus.ENROLLED},
-                new Object[]{"STU-2026-008", "AI405", "IP", EnrollmentStatus.ENROLLED}
+                new Object[]{"STU-2026-001", "CS101", "A",  EnrollmentStatus.ENROLLED,  PaymentMethod.CARD,          "4242", "Amal Silva",            "PAY-2026-SEED0001"},
+                new Object[]{"STU-2026-001", "SE301", "A-", EnrollmentStatus.ENROLLED,  PaymentMethod.CARD,          "4242", "Amal Silva",            "PAY-2026-SEED0002"},
+                new Object[]{"STU-2026-002", "CS101", "A",  EnrollmentStatus.ENROLLED,  PaymentMethod.CARD,          "1111", "Nethmi Perera",         "PAY-2026-SEED0003"},
+                new Object[]{"STU-2026-002", "CS204", "A",  EnrollmentStatus.ENROLLED,  PaymentMethod.ONLINE_WALLET, null,   null,                    "PAY-2026-SEED0004"},
+                new Object[]{"STU-2026-002", "AI405", "IP", EnrollmentStatus.ENROLLED,  PaymentMethod.CARD,          "1111", "Nethmi Perera",         "PAY-2026-SEED0005"},
+                new Object[]{"STU-2026-003", "CS204", "B+", EnrollmentStatus.ENROLLED,  PaymentMethod.BANK_TRANSFER, null,   null,                    "PAY-2026-SEED0006"},
+                new Object[]{"STU-2026-003", "DS210", "B",  EnrollmentStatus.ENROLLED,  PaymentMethod.CARD,          "8888", "Kavindu Jayasinghe",    "PAY-2026-SEED0007"},
+                new Object[]{"STU-2026-004", "SE301", "A",  EnrollmentStatus.ENROLLED,  PaymentMethod.CARD,          "5555", "Aisha Rahman",          "PAY-2026-SEED0008"},
+                new Object[]{"STU-2026-004", "DS210", "A-", EnrollmentStatus.ENROLLED,  PaymentMethod.ONLINE_WALLET, null,   null,                    "PAY-2026-SEED0009"},
+                new Object[]{"STU-2026-005", "BM102", "A-", EnrollmentStatus.COMPLETED, PaymentMethod.BANK_TRANSFER, null,   null,                    "PAY-2026-SEED0010"},
+                new Object[]{"STU-2026-006", "CS101", "B+", EnrollmentStatus.ENROLLED,  PaymentMethod.CARD,          "3333", "Dilini Wickramasinghe", "PAY-2026-SEED0011"},
+                new Object[]{"STU-2026-008", "AI405", "IP", EnrollmentStatus.ENROLLED,  PaymentMethod.CARD,          "9999", "Hasini Gunawardena",    "PAY-2026-SEED0012"}
         );
 
         List<Enrollment> enrollments = new ArrayList<>();
+        int paymentsCreated = 0;
         for (Object[] spec : specs) {
             Student student = studentByCode.get((String) spec[0]);
             Course course = courseByCode.get((String) spec[1]);
-            if (student != null && course != null) {
-                enrollments.add(new Enrollment(student, course, (String) spec[2], (EnrollmentStatus) spec[3]));
+            if (student == null || course == null) {
+                continue;
             }
+            Payment payment = new Payment();
+            payment.setStudent(student);
+            payment.setCourse(course);
+            payment.setAmount(course.getFee() != null ? course.getFee() : Course.DEFAULT_FEE);
+            payment.setCurrency("USD");
+            payment.setPaymentMethod((PaymentMethod) spec[4]);
+            payment.setCardLast4((String) spec[5]);
+            payment.setCardHolderName((String) spec[6]);
+            payment.setTransactionReference((String) spec[7]);
+            payment.setStatus(PaymentStatus.PAID);
+            Payment savedPayment = paymentRepository.save(payment);
+            paymentsCreated++;
+
+            enrollments.add(new Enrollment(
+                    student,
+                    course,
+                    (String) spec[2],
+                    (EnrollmentStatus) spec[3],
+                    savedPayment,
+                    EnrollmentPaymentStatus.PAID
+            ));
         }
         if (!enrollments.isEmpty()) {
             enrollmentRepository.saveAll(enrollments);
-            log.info("Seeded {} sample enrollments", enrollments.size());
+            log.info("Seeded {} sample payments and {} sample enrollments", paymentsCreated, enrollments.size());
         }
     }
 
@@ -179,7 +228,8 @@ public class DataSeeder implements CommandLineRunner {
             String address,
             LocalDate enrollmentDate,
             StudentStatus status,
-            BigDecimal gpa
+            BigDecimal gpa,
+            User user
     ) {
         Student s = new Student();
         s.setStudentCode(code);
@@ -192,6 +242,7 @@ public class DataSeeder implements CommandLineRunner {
         s.setEnrollmentDate(enrollmentDate);
         s.setStatus(status);
         s.setGpa(gpa);
+        s.setUser(user);
         return s;
     }
 
@@ -202,8 +253,10 @@ public class DataSeeder implements CommandLineRunner {
             int credits,
             String department,
             String instructorName,
+            User instructorUser,
             String semester,
             int maxCapacity,
+            BigDecimal fee,
             CourseStatus status
     ) {
         Course c = new Course();
@@ -213,8 +266,10 @@ public class DataSeeder implements CommandLineRunner {
         c.setCredits(credits);
         c.setDepartment(department);
         c.setInstructorName(instructorName);
+        c.setInstructorUser(instructorUser);
         c.setSemester(semester);
         c.setMaxCapacity(maxCapacity);
+        c.setFee(fee);
         c.setStatus(status);
         return c;
     }

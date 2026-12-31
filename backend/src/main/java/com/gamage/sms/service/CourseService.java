@@ -8,13 +8,21 @@ import com.gamage.sms.dto.PageResponse;
 import com.gamage.sms.entity.Course;
 import com.gamage.sms.entity.CourseStatus;
 import com.gamage.sms.entity.Enrollment;
+import com.gamage.sms.entity.EnrollmentPaymentStatus;
 import com.gamage.sms.entity.EnrollmentStatus;
+import com.gamage.sms.entity.Role;
+import com.gamage.sms.entity.Student;
+import com.gamage.sms.entity.User;
+import com.gamage.sms.exception.BadRequestException;
 import com.gamage.sms.exception.ConflictException;
 import com.gamage.sms.exception.ResourceNotFoundException;
 import com.gamage.sms.repository.CourseRepository;
 import com.gamage.sms.repository.EnrollmentRepository;
+import com.gamage.sms.repository.PaymentRepository;
+import com.gamage.sms.repository.UserRepository;
 import jakarta.persistence.criteria.Predicate;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -22,8 +30,12 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -33,53 +45,149 @@ import java.util.Set;
 public class CourseService {
 
     private static final Set<String> ALLOWED_SORT_FIELDS = Set.of(
-            "id", "courseCode", "title", "credits", "department", "instructorName", "semester", "maxCapacity", "status", "createdAt", "updatedAt"
+            "id", "courseCode", "title", "credits", "department", "instructorName", "semester", "maxCapacity", "fee", "status", "createdAt", "updatedAt"
     );
 
     private final CourseRepository courseRepository;
     private final EnrollmentRepository enrollmentRepository;
+    private final PaymentRepository paymentRepository;
+    private final UserRepository userRepository;
+    private final CurrentUserService currentUserService;
 
-    public CourseService(CourseRepository courseRepository, EnrollmentRepository enrollmentRepository) {
+    public CourseService(
+            CourseRepository courseRepository,
+            EnrollmentRepository enrollmentRepository,
+            PaymentRepository paymentRepository,
+            UserRepository userRepository,
+            CurrentUserService currentUserService
+    ) {
         this.courseRepository = courseRepository;
         this.enrollmentRepository = enrollmentRepository;
+        this.paymentRepository = paymentRepository;
+        this.userRepository = userRepository;
+        this.currentUserService = currentUserService;
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public PageResponse<CourseDto> findAll(
             String search,
             CourseStatus status,
             String department,
+            Boolean mineOnly,
             int page,
             int size,
             String sortBy,
             String sortDir
     ) {
+        User currentUser = currentUserService.getCurrentUser();
+
         int safePage = Math.max(page, 0);
         int safeSize = Math.min(Math.max(size, 1), 100);
         String safeSortBy = (sortBy != null && ALLOWED_SORT_FIELDS.contains(sortBy)) ? sortBy : "id";
         Sort.Direction direction = "asc".equalsIgnoreCase(sortDir) ? Sort.Direction.ASC : Sort.Direction.DESC;
         Pageable pageable = PageRequest.of(safePage, safeSize, Sort.by(direction, safeSortBy));
 
-        Specification<Course> spec = buildSpec(search, status, department);
+        Map<Long, Enrollment> studentEnrollmentByCourseId = new HashMap<>();
+        Set<Long> instructorCourseIdSet = new HashSet<>();
+        Collection<Long> restrictCourseIds = null;
+
+        if (currentUser.getRole() == Role.STUDENT) {
+            Student self = currentUserService.resolveOrCreateStudentForUser(currentUser);
+            for (Enrollment e : enrollmentRepository.findByStudentIdWithDetails(self.getId())) {
+                studentEnrollmentByCourseId.put(e.getCourse().getId(), e);
+            }
+            if (Boolean.TRUE.equals(mineOnly)) {
+                if (studentEnrollmentByCourseId.isEmpty()) {
+                    return PageResponse.from(new PageImpl<>(List.of(), pageable, 0));
+                }
+                restrictCourseIds = studentEnrollmentByCourseId.keySet();
+            }
+        } else if (currentUser.getRole() == Role.INSTRUCTOR) {
+            List<Long> instructorCourseIds = currentUserService.getInstructorCourseIds(currentUser);
+            instructorCourseIdSet.addAll(instructorCourseIds);
+            if (Boolean.TRUE.equals(mineOnly)) {
+                if (instructorCourseIds.isEmpty()) {
+                    return PageResponse.from(new PageImpl<>(List.of(), pageable, 0));
+                }
+                restrictCourseIds = instructorCourseIds;
+            }
+        }
+
+        Specification<Course> spec = buildSpec(search, status, department, restrictCourseIds);
         Page<Course> coursePage = courseRepository.findAll(spec, pageable);
 
         Map<Long, Long> countsByCourseId = loadEnrollmentCounts(coursePage.getContent());
-        Page<CourseDto> dtoPage = coursePage.map(c -> CourseDto.from(c, countsByCourseId.getOrDefault(c.getId(), 0L)));
+        Page<CourseDto> dtoPage = coursePage.map(c -> {
+            long count = countsByCourseId.getOrDefault(c.getId(), 0L);
+            if (currentUser.getRole() == Role.STUDENT) {
+                Enrollment myEnrollment = studentEnrollmentByCourseId.get(c.getId());
+                return CourseDto.from(
+                        c,
+                        count,
+                        myEnrollment != null,
+                        myEnrollment != null ? myEnrollment.getStatus() : null,
+                        myEnrollment != null ? myEnrollment.getPaymentStatus() : null,
+                        false
+                );
+            }
+            if (currentUser.getRole() == Role.INSTRUCTOR) {
+                return CourseDto.from(c, count, false, null, null, instructorCourseIdSet.contains(c.getId()));
+            }
+            return CourseDto.from(c, count);
+        });
         return PageResponse.from(dtoPage);
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public CourseDetailDto findById(Long id) {
-        Course course = courseRepository.findById(id)
+        User currentUser = currentUserService.getCurrentUser();
+        Course course = courseRepository.findByIdWithInstructor(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Course not found with id: " + id));
-        List<Enrollment> enrollments = enrollmentRepository.findByCourseIdWithDetails(id);
-        long activeCount = enrollments.stream()
+        List<Enrollment> allEnrollments = enrollmentRepository.findByCourseIdWithDetails(id);
+        long activeCount = allEnrollments.stream()
                 .filter(e -> e.getStatus() != EnrollmentStatus.DROPPED)
                 .count();
-        List<EnrollmentDto> enrollmentDtos = enrollments.stream()
+
+        boolean enrolledByCurrentUser = false;
+        EnrollmentStatus currentUserEnrollmentStatus = null;
+        EnrollmentPaymentStatus currentUserPaymentStatus = null;
+        boolean taughtByCurrentUser = false;
+        List<Enrollment> visibleEnrollments;
+
+        if (currentUser.getRole() == Role.ADMIN) {
+            visibleEnrollments = allEnrollments;
+        } else if (currentUser.getRole() == Role.INSTRUCTOR) {
+            taughtByCurrentUser = currentUserService.isCourseTaughtBy(course, currentUser);
+            visibleEnrollments = taughtByCurrentUser ? allEnrollments : List.of();
+        } else {
+            Student self = currentUserService.resolveOrCreateStudentForUser(currentUser);
+            Enrollment mine = allEnrollments.stream()
+                    .filter(e -> e.getStudent().getId().equals(self.getId()))
+                    .findFirst()
+                    .orElse(null);
+            if (mine != null) {
+                enrolledByCurrentUser = true;
+                currentUserEnrollmentStatus = mine.getStatus();
+                currentUserPaymentStatus = mine.getPaymentStatus();
+                visibleEnrollments = List.of(mine);
+            } else {
+                visibleEnrollments = List.of();
+            }
+        }
+
+        List<EnrollmentDto> enrollmentDtos = visibleEnrollments.stream()
                 .map(EnrollmentDto::from)
                 .toList();
-        return CourseDetailDto.from(course, activeCount, enrollmentDtos);
+
+        return CourseDetailDto.from(
+                course,
+                activeCount,
+                enrolledByCurrentUser,
+                currentUserEnrollmentStatus,
+                currentUserPaymentStatus,
+                taughtByCurrentUser,
+                enrollmentDtos
+        );
     }
 
     @Transactional
@@ -91,13 +199,13 @@ public class CourseService {
 
         Course course = new Course();
         applyRequest(course, request, code);
-        Course saved = courseRepository.save(course);
+        Course saved = courseRepository.saveAndFlush(course);
         return CourseDto.from(saved, 0L);
     }
 
     @Transactional
     public CourseDto update(Long id, CourseRequest request) {
-        Course course = courseRepository.findById(id)
+        Course course = courseRepository.findByIdWithInstructor(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Course not found with id: " + id));
 
         String code = request.courseCode().trim().toUpperCase(Locale.ROOT);
@@ -115,6 +223,10 @@ public class CourseService {
     public void delete(Long id) {
         Course course = courseRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Course not found with id: " + id));
+        enrollmentRepository.deleteByCourseId(id);
+        enrollmentRepository.flush();
+        paymentRepository.deleteByCourseId(id);
+        paymentRepository.flush();
         courseRepository.delete(course);
     }
 
@@ -125,16 +237,40 @@ public class CourseService {
         course.setCredits(request.credits());
         course.setDepartment(request.department().trim());
         course.setInstructorName(request.instructorName().trim());
+
+        if (request.instructorUserId() != null) {
+            User instructor = userRepository.findById(request.instructorUserId())
+                    .orElseThrow(() -> new BadRequestException("Instructor user not found with id: " + request.instructorUserId()));
+            if (instructor.getRole() != Role.INSTRUCTOR) {
+                throw new BadRequestException("Assigned instructorUserId must belong to a user with INSTRUCTOR role");
+            }
+            course.setInstructorUser(instructor);
+        } else {
+            course.setInstructorUser(null);
+        }
+
         course.setSemester(request.semester().trim());
         course.setMaxCapacity(request.maxCapacity());
+        BigDecimal fee = request.fee() != null
+                ? request.fee().setScale(2, RoundingMode.HALF_UP)
+                : (course.getFee() != null ? course.getFee() : Course.DEFAULT_FEE);
+        course.setFee(fee);
         course.setStatus(request.status() != null
                 ? request.status()
                 : (course.getStatus() != null ? course.getStatus() : CourseStatus.OPEN));
     }
 
-    private Specification<Course> buildSpec(String search, CourseStatus status, String department) {
+    private Specification<Course> buildSpec(
+            String search,
+            CourseStatus status,
+            String department,
+            Collection<Long> restrictCourseIds
+    ) {
         return (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
+            if (restrictCourseIds != null) {
+                predicates.add(root.get("id").in(restrictCourseIds));
+            }
             if (status != null) {
                 predicates.add(cb.equal(root.get("status"), status));
             }

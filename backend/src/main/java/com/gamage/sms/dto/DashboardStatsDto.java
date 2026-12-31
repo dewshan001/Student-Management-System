@@ -8,12 +8,15 @@ import java.util.List;
 import java.util.Map;
 
 public record DashboardStatsDto(
+        String scope,
         long totalStudents,
         long activeStudents,
         long totalCourses,
         long openCourses,
         long totalEnrollments,
         double averageGpa,
+        BigDecimal totalRevenue,
+        long totalPayments,
         Map<String, Long> studentsByStatus,
         List<TopCourseDto> topCourses,
         List<RecentStudentDto> recentStudents

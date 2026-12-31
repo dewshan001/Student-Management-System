@@ -95,7 +95,10 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<ApiError> handleAccessDenied(AccessDeniedException ex, HttpServletRequest request) {
-        return buildResponse(HttpStatus.FORBIDDEN, "You do not have permission to perform this action", request, null);
+        String message = (ex.getMessage() != null && !ex.getMessage().isBlank() && !"Access Denied".equals(ex.getMessage()))
+                ? ex.getMessage()
+                : "You do not have permission to perform this action";
+        return buildResponse(HttpStatus.FORBIDDEN, message, request, null);
     }
 
     @ExceptionHandler({ResourceNotFoundException.class, NoResourceFoundException.class, NoHandlerFoundException.class})

@@ -46,6 +46,10 @@ public class Student {
     @Column(name = "gpa", precision = 3, scale = 2)
     private BigDecimal gpa;
 
+    @OneToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "user_id", unique = true)
+    private User user;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -164,6 +168,14 @@ public class Student {
 
     public void setGpa(BigDecimal gpa) {
         this.gpa = gpa;
+    }
+
+    public User getUser() {
+        return user;
+    }
+
+    public void setUser(User user) {
+        this.user = user;
     }
 
     public Instant getCreatedAt() {

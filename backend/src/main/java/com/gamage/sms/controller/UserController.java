@@ -32,6 +32,12 @@ public class UserController {
         return ResponseEntity.ok(userService.findAll());
     }
 
+    @GetMapping("/instructors")
+    @Operation(summary = "List all active instructor accounts for course assignment (Admin only)")
+    public ResponseEntity<List<UserDto>> listInstructors() {
+        return ResponseEntity.ok(userService.findInstructors());
+    }
+
     @PatchMapping("/{id}/role")
     @Operation(summary = "Update a user's RBAC role (Admin only)")
     public ResponseEntity<UserDto> updateRole(

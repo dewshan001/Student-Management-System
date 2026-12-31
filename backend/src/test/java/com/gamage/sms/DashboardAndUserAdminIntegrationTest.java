@@ -7,6 +7,7 @@ import com.gamage.sms.dto.RegisterRequest;
 import com.gamage.sms.entity.Role;
 import com.gamage.sms.repository.CourseRepository;
 import com.gamage.sms.repository.EnrollmentRepository;
+import com.gamage.sms.repository.PaymentRepository;
 import com.gamage.sms.repository.StudentRepository;
 import com.gamage.sms.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -40,6 +41,9 @@ class DashboardAndUserAdminIntegrationTest {
     private EnrollmentRepository enrollmentRepository;
 
     @Autowired
+    private PaymentRepository paymentRepository;
+
+    @Autowired
     private StudentRepository studentRepository;
 
     @Autowired
@@ -54,6 +58,7 @@ class DashboardAndUserAdminIntegrationTest {
     @BeforeEach
     void setUp() throws Exception {
         enrollmentRepository.deleteAll();
+        paymentRepository.deleteAll();
         studentRepository.deleteAll();
         courseRepository.deleteAll();
         userRepository.deleteAll();
@@ -70,34 +75,40 @@ class DashboardAndUserAdminIntegrationTest {
     }
 
     @Test
-    @DisplayName("GET /api/dashboard/stats aggregates totals, average GPA, status map, top courses, and recent students")
+    @DisplayName("GET /api/dashboard/stats aggregates totals, revenue, average GPA, status map, top courses, and recent students")
     void dashboardStatsAccurate() throws Exception {
         long s1 = createStudent("STU-001", "Aisha", "Perera", "aisha@student.edu", "ACTIVE", "3.80");
         long s2 = createStudent("STU-002", "Nimal", "Silva", "nimal@student.edu", "GRADUATED", "3.20");
-        long c1 = createCourse("CS101", "Intro CS", "OPEN");
-        createCourse("CS102", "Archived Course", "ARCHIVED");
+        long c1 = createCourse("CS101", "Intro CS", "OPEN", "250.00");
+        createCourse("CS102", "Archived Course", "ARCHIVED", "200.00");
 
-        mockMvc.perform(post("/api/enrollments")
+        // Paid enrollment via pay-and-enroll
+        mockMvc.perform(post("/api/payments/pay-and-enroll")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"studentId\":" + s1 + ",\"courseId\":" + c1 + "}"))
+                        .content("{\"studentId\":" + s1 + ",\"courseId\":" + c1 + ",\"paymentMethod\":\"BANK_TRANSFER\"}"))
                 .andExpect(status().isCreated());
 
+        // Waived enrollment via admin enrollment endpoint
         mockMvc.perform(post("/api/enrollments")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"studentId\":" + s2 + ",\"courseId\":" + c1 + "}"))
-                .andExpect(status().isCreated());
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.paymentStatus").value("WAIVED"));
 
         mockMvc.perform(get("/api/dashboard/stats")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.scope").value("ADMIN"))
                 .andExpect(jsonPath("$.totalStudents").value(2))
                 .andExpect(jsonPath("$.activeStudents").value(1))
                 .andExpect(jsonPath("$.totalCourses").value(2))
                 .andExpect(jsonPath("$.openCourses").value(1))
                 .andExpect(jsonPath("$.totalEnrollments").value(2))
                 .andExpect(jsonPath("$.averageGpa").value(3.5))
+                .andExpect(jsonPath("$.totalRevenue").value(250.00))
+                .andExpect(jsonPath("$.totalPayments").value(1))
                 .andExpect(jsonPath("$.studentsByStatus.ACTIVE").value(1))
                 .andExpect(jsonPath("$.studentsByStatus.GRADUATED").value(1))
                 .andExpect(jsonPath("$.studentsByStatus.INACTIVE").value(0))
@@ -108,7 +119,7 @@ class DashboardAndUserAdminIntegrationTest {
     }
 
     @Test
-    @DisplayName("Admin can update user role and deactivate account, blocking future login and token usage")
+    @DisplayName("Admin can update user role, list active instructors, and deactivate account")
     void adminUserRoleAndStatusManagement() throws Exception {
         RegisterRequest targetReq = new RegisterRequest("Target Student", "target@sms.edu", "Password123!", Role.STUDENT);
         MvcResult regRes = mockMvc.perform(post("/api/auth/register")
@@ -127,6 +138,13 @@ class DashboardAndUserAdminIntegrationTest {
                         .content("{\"role\":\"INSTRUCTOR\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.role").value("INSTRUCTOR"));
+
+        // Appears in GET /api/users/instructors
+        mockMvc.perform(get("/api/users/instructors")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].email").value("target@sms.edu"));
 
         // Promoted user can now create a student
         mockMvc.perform(post("/api/students")
@@ -149,6 +167,12 @@ class DashboardAndUserAdminIntegrationTest {
                         .content("{\"active\":false}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.active").value(false));
+
+        // Deactivated instructor no longer appears in GET /api/users/instructors
+        mockMvc.perform(get("/api/users/instructors")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(0)));
 
         // Deactivated user's existing token is rejected (401)
         mockMvc.perform(get("/api/auth/me")
@@ -199,7 +223,7 @@ class DashboardAndUserAdminIntegrationTest {
         return objectMapper.readTree(res.getResponse().getContentAsString()).get("id").asLong();
     }
 
-    private long createCourse(String code, String title, String status) throws Exception {
+    private long createCourse(String code, String title, String status, String fee) throws Exception {
         String body = String.format("""
                 {
                   "courseCode": "%s",
@@ -209,9 +233,10 @@ class DashboardAndUserAdminIntegrationTest {
                   "instructorName": "Dr. Nimal",
                   "semester": "Fall 2026",
                   "maxCapacity": 30,
+                  "fee": %s,
                   "status": "%s"
                 }
-                """, code, title, status);
+                """, code, title, fee, status);
         MvcResult res = mockMvc.perform(post("/api/courses")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
                         .contentType(MediaType.APPLICATION_JSON)

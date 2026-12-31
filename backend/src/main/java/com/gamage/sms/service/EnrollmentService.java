@@ -6,14 +6,18 @@ import com.gamage.sms.dto.EnrollmentUpdateRequest;
 import com.gamage.sms.entity.Course;
 import com.gamage.sms.entity.CourseStatus;
 import com.gamage.sms.entity.Enrollment;
+import com.gamage.sms.entity.EnrollmentPaymentStatus;
 import com.gamage.sms.entity.EnrollmentStatus;
+import com.gamage.sms.entity.Role;
 import com.gamage.sms.entity.Student;
+import com.gamage.sms.entity.User;
 import com.gamage.sms.exception.BadRequestException;
 import com.gamage.sms.exception.ConflictException;
 import com.gamage.sms.exception.ResourceNotFoundException;
 import com.gamage.sms.repository.CourseRepository;
 import com.gamage.sms.repository.EnrollmentRepository;
 import com.gamage.sms.repository.StudentRepository;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,38 +29,80 @@ public class EnrollmentService {
     private final EnrollmentRepository enrollmentRepository;
     private final StudentRepository studentRepository;
     private final CourseRepository courseRepository;
+    private final CurrentUserService currentUserService;
 
     public EnrollmentService(
             EnrollmentRepository enrollmentRepository,
             StudentRepository studentRepository,
-            CourseRepository courseRepository
+            CourseRepository courseRepository,
+            CurrentUserService currentUserService
     ) {
         this.enrollmentRepository = enrollmentRepository;
         this.studentRepository = studentRepository;
         this.courseRepository = courseRepository;
+        this.currentUserService = currentUserService;
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public List<EnrollmentDto> findAll(Long studentId, Long courseId) {
+        User currentUser = currentUserService.getCurrentUser();
         List<Enrollment> enrollments;
-        if (studentId != null && courseId != null) {
-            enrollments = enrollmentRepository.findByStudentIdAndCourseIdWithDetails(studentId, courseId);
-        } else if (studentId != null) {
-            enrollments = enrollmentRepository.findByStudentIdWithDetails(studentId);
-        } else if (courseId != null) {
-            enrollments = enrollmentRepository.findByCourseIdWithDetails(courseId);
+
+        if (currentUser.getRole() == Role.ADMIN) {
+            if (studentId != null && courseId != null) {
+                enrollments = enrollmentRepository.findByStudentIdAndCourseIdWithDetails(studentId, courseId);
+            } else if (studentId != null) {
+                enrollments = enrollmentRepository.findByStudentIdWithDetails(studentId);
+            } else if (courseId != null) {
+                enrollments = enrollmentRepository.findByCourseIdWithDetails(courseId);
+            } else {
+                enrollments = enrollmentRepository.findAllWithDetails();
+            }
+        } else if (currentUser.getRole() == Role.INSTRUCTOR) {
+            List<Long> instructorCourseIds = currentUserService.getInstructorCourseIds(currentUser);
+            if (instructorCourseIds.isEmpty()) {
+                return List.of();
+            }
+            if (courseId != null) {
+                if (!instructorCourseIds.contains(courseId)) {
+                    return List.of();
+                }
+                enrollments = studentId != null
+                        ? enrollmentRepository.findByStudentIdAndCourseIdWithDetails(studentId, courseId)
+                        : enrollmentRepository.findByCourseIdWithDetails(courseId);
+            } else {
+                enrollments = studentId != null
+                        ? enrollmentRepository.findByStudentIdAndCourseIdInWithDetails(studentId, instructorCourseIds)
+                        : enrollmentRepository.findByCourseIdInWithDetails(instructorCourseIds);
+            }
         } else {
-            enrollments = enrollmentRepository.findAllWithDetails();
+            Student self = currentUserService.resolveOrCreateStudentForUser(currentUser);
+            if (studentId != null && !studentId.equals(self.getId())) {
+                return List.of();
+            }
+            enrollments = courseId != null
+                    ? enrollmentRepository.findByStudentIdAndCourseIdWithDetails(self.getId(), courseId)
+                    : enrollmentRepository.findByStudentIdWithDetails(self.getId());
         }
+
         return enrollments.stream().map(EnrollmentDto::from).toList();
     }
 
     @Transactional
     public EnrollmentDto create(EnrollmentCreateRequest request) {
+        User currentUser = currentUserService.getCurrentUser();
+        if (currentUser.getRole() == Role.STUDENT) {
+            throw new AccessDeniedException("Students must enroll by paying through /api/payments/pay-and-enroll");
+        }
+
         Student student = studentRepository.findById(request.studentId())
                 .orElseThrow(() -> new ResourceNotFoundException("Student not found with id: " + request.studentId()));
-        Course course = courseRepository.findById(request.courseId())
+        Course course = courseRepository.findByIdWithInstructor(request.courseId())
                 .orElseThrow(() -> new ResourceNotFoundException("Course not found with id: " + request.courseId()));
+
+        if (currentUser.getRole() == Role.INSTRUCTOR && !currentUserService.isCourseTaughtBy(course, currentUser)) {
+            throw new AccessDeniedException("Instructors can only enroll students into their own courses");
+        }
 
         if (enrollmentRepository.existsByStudentIdAndCourseId(student.getId(), course.getId())) {
             throw new ConflictException("Student '" + student.getStudentCode() + "' is already enrolled in course '" + course.getCourseCode() + "'");
@@ -78,16 +124,24 @@ public class EnrollmentService {
                 student,
                 course,
                 trimToNull(request.grade()),
-                targetStatus
+                targetStatus,
+                null,
+                EnrollmentPaymentStatus.WAIVED
         );
-        Enrollment saved = enrollmentRepository.save(enrollment);
+        Enrollment saved = enrollmentRepository.saveAndFlush(enrollment);
         return EnrollmentDto.from(saved);
     }
 
     @Transactional
     public EnrollmentDto update(Long id, EnrollmentUpdateRequest request) {
+        User currentUser = currentUserService.getCurrentUser();
         Enrollment enrollment = enrollmentRepository.findByIdWithDetails(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Enrollment not found with id: " + id));
+
+        if (currentUser.getRole() == Role.INSTRUCTOR
+                && !currentUserService.isCourseTaughtBy(enrollment.getCourse(), currentUser)) {
+            throw new AccessDeniedException("Instructors can only update enrollments in their own courses");
+        }
 
         if (request.status() != null) {
             if (enrollment.getStatus() == EnrollmentStatus.DROPPED && request.status() != EnrollmentStatus.DROPPED) {
@@ -110,8 +164,15 @@ public class EnrollmentService {
 
     @Transactional
     public void delete(Long id) {
-        Enrollment enrollment = enrollmentRepository.findById(id)
+        User currentUser = currentUserService.getCurrentUser();
+        Enrollment enrollment = enrollmentRepository.findByIdWithDetails(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Enrollment not found with id: " + id));
+
+        if (currentUser.getRole() == Role.INSTRUCTOR
+                && !currentUserService.isCourseTaughtBy(enrollment.getCourse(), currentUser)) {
+            throw new AccessDeniedException("Instructors can only remove enrollments from their own courses");
+        }
+
         enrollmentRepository.delete(enrollment);
     }
 

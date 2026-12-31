@@ -26,7 +26,8 @@ public class StudentController {
     }
 
     @GetMapping
-    @Operation(summary = "List students with optional search, status filter, pagination, and sorting")
+    @PreAuthorize("hasAnyRole('ADMIN', 'INSTRUCTOR')")
+    @Operation(summary = "List students scoped by role (Admin: all, Instructor: own enrolled students)")
     public ResponseEntity<PageResponse<StudentDto>> listStudents(
             @RequestParam(required = false) String search,
             @RequestParam(required = false) StudentStatus status,
@@ -39,7 +40,8 @@ public class StudentController {
     }
 
     @GetMapping("/{id}")
-    @Operation(summary = "Get a student by ID including their course enrollments")
+    @PreAuthorize("hasAnyRole('ADMIN', 'INSTRUCTOR')")
+    @Operation(summary = "Get a student by ID including enrollments and payments (role-scoped)")
     public ResponseEntity<StudentDetailDto> getStudent(@PathVariable Long id) {
         return ResponseEntity.ok(studentService.findById(id));
     }
@@ -53,7 +55,7 @@ public class StudentController {
 
     @PutMapping("/{id}")
     @PreAuthorize("hasAnyRole('ADMIN', 'INSTRUCTOR')")
-    @Operation(summary = "Update an existing student (Admin / Instructor)")
+    @Operation(summary = "Update an existing student (Admin: any, Instructor: own enrolled students)")
     public ResponseEntity<StudentDto> updateStudent(
             @PathVariable Long id,
             @Valid @RequestBody StudentRequest request

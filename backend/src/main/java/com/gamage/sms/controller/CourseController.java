@@ -26,21 +26,22 @@ public class CourseController {
     }
 
     @GetMapping
-    @Operation(summary = "List courses with optional search, status, department filter, pagination, and sorting")
+    @Operation(summary = "List courses with optional search, status, department, mineOnly filter, pagination, and sorting")
     public ResponseEntity<PageResponse<CourseDto>> listCourses(
             @RequestParam(required = false) String search,
             @RequestParam(required = false) CourseStatus status,
             @RequestParam(required = false) String department,
+            @RequestParam(required = false) Boolean mineOnly,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size,
             @RequestParam(defaultValue = "id") String sortBy,
             @RequestParam(defaultValue = "desc") String sortDir
     ) {
-        return ResponseEntity.ok(courseService.findAll(search, status, department, page, size, sortBy, sortDir));
+        return ResponseEntity.ok(courseService.findAll(search, status, department, mineOnly, page, size, sortBy, sortDir));
     }
 
     @GetMapping("/{id}")
-    @Operation(summary = "Get a course by ID including enrolled students")
+    @Operation(summary = "Get a course by ID with role-scoped enrollment roster")
     public ResponseEntity<CourseDetailDto> getCourse(@PathVariable Long id) {
         return ResponseEntity.ok(courseService.findById(id));
     }

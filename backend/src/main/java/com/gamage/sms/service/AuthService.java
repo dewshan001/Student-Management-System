@@ -27,17 +27,20 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final AuthenticationManager authenticationManager;
+    private final CurrentUserService currentUserService;
 
     public AuthService(
             UserRepository userRepository,
             PasswordEncoder passwordEncoder,
             JwtService jwtService,
-            AuthenticationManager authenticationManager
+            AuthenticationManager authenticationManager,
+            CurrentUserService currentUserService
     ) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
         this.authenticationManager = authenticationManager;
+        this.currentUserService = currentUserService;
     }
 
     @Transactional
@@ -56,7 +59,11 @@ public class AuthService {
                 true
         );
 
-        User saved = userRepository.save(user);
+        User saved = userRepository.saveAndFlush(user);
+        if (saved.getRole() == Role.STUDENT) {
+            currentUserService.resolveOrCreateStudentForUser(saved);
+        }
+
         String token = jwtService.generateToken(saved);
         return new AuthResponse(token, "Bearer", jwtService.getExpirationMs(), UserDto.from(saved));
     }

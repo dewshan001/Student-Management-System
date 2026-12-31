@@ -17,14 +17,24 @@ import java.util.List;
 public class UserService {
 
     private final UserRepository userRepository;
+    private final CurrentUserService currentUserService;
 
-    public UserService(UserRepository userRepository) {
+    public UserService(UserRepository userRepository, CurrentUserService currentUserService) {
         this.userRepository = userRepository;
+        this.currentUserService = currentUserService;
     }
 
     @Transactional(readOnly = true)
     public List<UserDto> findAll() {
         return userRepository.findAllByOrderByIdAsc()
+                .stream()
+                .map(UserDto::from)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<UserDto> findInstructors() {
+        return userRepository.findByRoleAndActiveTrueOrderByFullNameAsc(Role.INSTRUCTOR)
                 .stream()
                 .map(UserDto::from)
                 .toList();
@@ -40,7 +50,11 @@ public class UserService {
             throw new BadRequestException("You cannot demote your own administrator role");
         }
         user.setRole(request.role());
-        return UserDto.from(userRepository.saveAndFlush(user));
+        User saved = userRepository.saveAndFlush(user);
+        if (saved.getRole() == Role.STUDENT) {
+            currentUserService.resolveOrCreateStudentForUser(saved);
+        }
+        return UserDto.from(saved);
     }
 
     @Transactional

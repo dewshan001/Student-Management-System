@@ -62,11 +62,13 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login").permitAll()
                         .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll()
 
-                        // Authenticated read & profile endpoints
-                        .requestMatchers(HttpMethod.GET, "/api/auth/me", "/api/dashboard/stats").authenticated()
+                        // Profile & Dashboard RBAC
+                        .requestMatchers(HttpMethod.GET, "/api/auth/me").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/api/dashboard/student").hasRole("STUDENT")
+                        .requestMatchers(HttpMethod.GET, "/api/dashboard/stats").hasAnyRole("ADMIN", "INSTRUCTOR")
 
-                        // Students RBAC
-                        .requestMatchers(HttpMethod.GET, "/api/students", "/api/students/**").authenticated()
+                        // Students RBAC (strictly ADMIN & INSTRUCTOR; STUDENT gets 403)
+                        .requestMatchers(HttpMethod.GET, "/api/students", "/api/students/**").hasAnyRole("ADMIN", "INSTRUCTOR")
                         .requestMatchers(HttpMethod.POST, "/api/students").hasAnyRole("ADMIN", "INSTRUCTOR")
                         .requestMatchers(HttpMethod.PUT, "/api/students/**").hasAnyRole("ADMIN", "INSTRUCTOR")
                         .requestMatchers(HttpMethod.DELETE, "/api/students/**").hasRole("ADMIN")
@@ -76,6 +78,10 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/courses").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.PUT, "/api/courses/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.DELETE, "/api/courses/**").hasRole("ADMIN")
+
+                        // Payments RBAC
+                        .requestMatchers(HttpMethod.POST, "/api/payments/pay-and-enroll").hasAnyRole("STUDENT", "ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/api/payments", "/api/payments/**").authenticated()
 
                         // Enrollments RBAC
                         .requestMatchers(HttpMethod.GET, "/api/enrollments", "/api/enrollments/**").authenticated()

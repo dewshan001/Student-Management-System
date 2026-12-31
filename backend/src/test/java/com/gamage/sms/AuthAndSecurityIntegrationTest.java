@@ -7,6 +7,7 @@ import com.gamage.sms.dto.RegisterRequest;
 import com.gamage.sms.entity.Role;
 import com.gamage.sms.repository.CourseRepository;
 import com.gamage.sms.repository.EnrollmentRepository;
+import com.gamage.sms.repository.PaymentRepository;
 import com.gamage.sms.repository.StudentRepository;
 import com.gamage.sms.repository.UserRepository;
 import com.gamage.sms.security.JwtService;
@@ -22,6 +23,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.hamcrest.Matchers.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -42,6 +44,9 @@ class AuthAndSecurityIntegrationTest {
     private EnrollmentRepository enrollmentRepository;
 
     @Autowired
+    private PaymentRepository paymentRepository;
+
+    @Autowired
     private StudentRepository studentRepository;
 
     @Autowired
@@ -53,6 +58,7 @@ class AuthAndSecurityIntegrationTest {
     @BeforeEach
     void setUp() {
         enrollmentRepository.deleteAll();
+        paymentRepository.deleteAll();
         studentRepository.deleteAll();
         courseRepository.deleteAll();
         userRepository.deleteAll();
@@ -69,11 +75,11 @@ class AuthAndSecurityIntegrationTest {
     }
 
     @Test
-    @DisplayName("Register, login, and /api/auth/me flow works with default STUDENT role")
+    @DisplayName("Register, login, and /api/auth/me flow works with default STUDENT role and auto-creates Student profile")
     void registerLoginAndMeFlow() throws Exception {
         RegisterRequest registerRequest = new RegisterRequest("Jane Doe", "jane@university.edu", "Password123!", null);
 
-        MvcResult regResult = mockMvc.perform(post("/api/auth/register")
+        mockMvc.perform(post("/api/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(registerRequest)))
                 .andExpect(status().isCreated())
@@ -82,8 +88,17 @@ class AuthAndSecurityIntegrationTest {
                 .andExpect(jsonPath("$.expiresInMs").value(3600000))
                 .andExpect(jsonPath("$.user.email").value("jane@university.edu"))
                 .andExpect(jsonPath("$.user.role").value("STUDENT"))
-                .andExpect(jsonPath("$.user.active").value(true))
-                .andReturn();
+                .andExpect(jsonPath("$.user.active").value(true));
+
+        // Verify Student profile was auto-created and linked
+        assertThat(studentRepository.findByEmailIgnoreCase("jane@university.edu"))
+                .isPresent()
+                .get()
+                .satisfies(s -> {
+                    assertThat(s.getFirstName()).isEqualTo("Jane");
+                    assertThat(s.getLastName()).isEqualTo("Doe");
+                    assertThat(s.getStudentCode()).startsWith("STU-");
+                });
 
         // Duplicate registration returns 409 Conflict
         mockMvc.perform(post("/api/auth/register")
@@ -156,7 +171,7 @@ class AuthAndSecurityIntegrationTest {
     }
 
     @Test
-    @DisplayName("RBAC enforces STUDENT, INSTRUCTOR, and ADMIN permissions with 403 JSON")
+    @DisplayName("Strict RBAC enforces STUDENT, INSTRUCTOR, and ADMIN permissions with 403 JSON")
     void rbacMatrixEnforced() throws Exception {
         String studentToken = registerAndGetToken("Student User", "stu@sms.edu", Role.STUDENT);
         String instructorToken = registerAndGetToken("Instructor User", "inst@sms.edu", Role.INSTRUCTOR);
@@ -180,13 +195,23 @@ class AuthAndSecurityIntegrationTest {
                   "department": "Computer Science",
                   "instructorName": "Dr. Nimal",
                   "semester": "Fall 2026",
-                  "maxCapacity": 20
+                  "maxCapacity": 20,
+                  "fee": 300.00
                 }
                 """;
 
-        // STUDENT can read but cannot create students/courses or view users
+        // STUDENT cannot access /api/students, /api/dashboard/stats, POST /api/students, POST /api/courses, POST /api/enrollments, or /api/users
         mockMvc.perform(get("/api/students").header(HttpHeaders.AUTHORIZATION, "Bearer " + studentToken))
-                .andExpect(status().isOk());
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.status").value(403));
+
+        mockMvc.perform(get("/api/dashboard/stats").header(HttpHeaders.AUTHORIZATION, "Bearer " + studentToken))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.status").value(403));
+
+        mockMvc.perform(get("/api/dashboard/student").header(HttpHeaders.AUTHORIZATION, "Bearer " + studentToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.student.email").value("stu@sms.edu"));
 
         mockMvc.perform(post("/api/students")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + studentToken)
@@ -203,10 +228,29 @@ class AuthAndSecurityIntegrationTest {
                         .content(courseBody))
                 .andExpect(status().isForbidden());
 
+        mockMvc.perform(post("/api/enrollments")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + studentToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"studentId\":1,\"courseId\":1}"))
+                .andExpect(status().isForbidden());
+
         mockMvc.perform(get("/api/users").header(HttpHeaders.AUTHORIZATION, "Bearer " + studentToken))
                 .andExpect(status().isForbidden());
 
-        // INSTRUCTOR can create student, but cannot delete student, create course, or manage users
+        // INSTRUCTOR can create student, view /api/dashboard/stats, but cannot access /api/dashboard/student, pay-and-enroll, delete student, create course, or manage users
+        mockMvc.perform(get("/api/dashboard/student").header(HttpHeaders.AUTHORIZATION, "Bearer " + instructorToken))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(get("/api/dashboard/stats").header(HttpHeaders.AUTHORIZATION, "Bearer " + instructorToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.scope").value("INSTRUCTOR"));
+
+        mockMvc.perform(post("/api/payments/pay-and-enroll")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + instructorToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"courseId\":1,\"paymentMethod\":\"BANK_TRANSFER\"}"))
+                .andExpect(status().isForbidden());
+
         MvcResult createdStudent = mockMvc.perform(post("/api/students")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + instructorToken)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -230,17 +274,27 @@ class AuthAndSecurityIntegrationTest {
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + instructorToken))
                 .andExpect(status().isForbidden());
 
-        // ADMIN can create courses, view users, and delete students
+        // ADMIN cannot access /api/dashboard/student, can create courses, view users & instructors, and delete students
+        mockMvc.perform(get("/api/dashboard/student").header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
+                .andExpect(status().isForbidden());
+
         mockMvc.perform(post("/api/courses")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(courseBody))
-                .andExpect(status().isCreated());
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.fee").value(300.00));
 
         mockMvc.perform(get("/api/users")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(3)));
+
+        mockMvc.perform(get("/api/users/instructors")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].email").value("inst@sms.edu"));
 
         mockMvc.perform(delete("/api/students/" + studentId)
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))

@@ -1,5 +1,6 @@
 package com.gamage.sms.repository;
 
+import com.gamage.sms.entity.Role;
 import com.gamage.sms.entity.User;
 import org.springframework.data.jpa.repository.JpaRepository;
 
@@ -13,4 +14,6 @@ public interface UserRepository extends JpaRepository<User, Long> {
     boolean existsByEmailIgnoreCase(String email);
 
     List<User> findAllByOrderByIdAsc();
+
+    List<User> findByRoleAndActiveTrueOrderByFullNameAsc(Role role);
 }
