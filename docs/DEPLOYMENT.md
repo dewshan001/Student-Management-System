@@ -18,9 +18,9 @@ This guide provides step-by-step instructions to deploy the **Student Management
 ### 1.2 Initialize Schema & Seed Data
 1. In the Supabase Dashboard, open **SQL Editor** from the left sidebar.
 2. Open [`database/schema.sql`](../database/schema.sql) from this repository, copy its contents into a new query tab, and click **Run**.
-   - This idempotently creates the `users`, `students`, `courses`, and `enrollments` tables, indexes, foreign keys, and `updated_at` triggers.
+   - This idempotently creates the `users`, `students`, `courses`, `payments`, and `enrollments` tables, constraints, indexes, foreign keys, and `updated_at` triggers.
 3. *(Optional)* To pre-populate sample data directly via SQL, copy [`database/seed.sql`](../database/seed.sql) into a new SQL Editor tab and click **Run**.
-   - Alternatively, leave `APP_SEED_ENABLED=true` on the Spring Boot backend so the idempotent `DataSeeder` automatically seeds the 3 demo accounts, 8 students, 6 courses, and 12 enrollments on first startup if the tables are empty.
+   - Alternatively, leave `APP_SEED_ENABLED=true` on the Spring Boot backend so the idempotent `DataSeeder` automatically seeds the 3 demo accounts, 8 students, 6 courses (with fees), 12 paid payments, and 12 enrollments on first startup if the tables are empty.
 
 ### 1.3 Connection String: Direct vs. Session Pooler (Important for Render / IPv4 Hosts)
 
@@ -115,9 +115,9 @@ After Vercel finishes deploying and assigns your production domain (e.g., `https
 |---|---|---|---|
 | `SPRING_PROFILES_ACTIVE` | Recommended | `default` | Set to `prod` in cloud deployments (e.g., `prod`). |
 | `SERVER_PORT` / `PORT` | Optional | `8080` | HTTP port bound by Spring Boot. Render & Railway inject `PORT` automatically. |
-| `DB_URL` | **Yes** | — | Supabase JDBC URL (use Session Pooler on IPv4 hosts): `jdbc:postgresql://aws-0-<region>.pooler.supabase.com:5432/postgres?sslmode=require&prepareThreshold=0` |
-| `DB_USERNAME` | **Yes** | — | PostgreSQL username (`postgres.<project-ref>` for Session Pooler, or `postgres` for Direct). |
-| `DB_PASSWORD` | **Yes** | — | Supabase database password (`<your-supabase-db-password>`). |
+| `SMS_DB_URL` / `DB_URL` | **Yes** | — | Supabase JDBC URL (`SMS_DB_*` takes precedence over global OS `DB_*` env vars; use Session Pooler on IPv4 hosts): `jdbc:postgresql://aws-0-<region>.pooler.supabase.com:5432/postgres?sslmode=require&prepareThreshold=0` |
+| `SMS_DB_USERNAME` / `DB_USERNAME` | **Yes** | — | PostgreSQL username (`postgres.<project-ref>` for Session Pooler, or `postgres` for Direct). |
+| `SMS_DB_PASSWORD` / `DB_PASSWORD` | **Yes** | — | Supabase database password (`<your-supabase-db-password>`). |
 | `JWT_SECRET` | **Yes** | — | Strong signing secret (>= 32 characters / 256-bit key for HS256). |
 | `JWT_EXPIRATION_MS` | Optional | `86400000` | JWT validity duration in milliseconds (`86400000` = 24 hours). |
 | `CORS_ALLOWED_ORIGINS` | **Yes** | `http://localhost:3000` | Comma-separated allowed frontend origins (e.g., `https://<your-app>.vercel.app,http://localhost:3000`). |
@@ -146,10 +146,10 @@ Run through every check below after both frontend and backend deployments go liv
   - [ ] Create, search, filter, edit, and delete a test student on `/students`.
   - [ ] Create, edit, and view roster on `/courses`.
   - [ ] Enroll a student in an `OPEN` course, update grade/status, and verify duplicate enrollment returns `409 Conflict`.
-- [ ] **RBAC Verification**:
-  - [ ] Log in as **Student** (`student@sms.edu` / `Student@123`) -> verify create/edit/delete buttons are hidden and `/users` shows Access Denied.
-  - [ ] Log in as **Instructor** (`instructor@sms.edu` / `Instructor@123`) -> verify student add/edit and enrollments work, while course write/delete and `/users` are restricted.
-  - [ ] Log in as **Admin** -> verify `/users` role & active status toggles work.
+- [ ] **RBAC & Paid Enrollment Verification**:
+  - [ ] Log in as **Student** (`student@sms.edu` / `Student@123`) -> verify `/dashboard` shows only personal courses, GPA, credits, available open courses, and receipts (no Students/Users nav links), pay & enroll in an open course via **Pay & Enroll**, and confirm `/students` and `/users` are restricted.
+  - [ ] Log in as **Instructor** (`instructor@sms.edu` / `Instructor@123`) -> verify `/dashboard`, **My Students** (`/students`), and **My Courses** (`/courses`) show only courses taught by the instructor and students enrolled in those courses.
+  - [ ] Log in as **Admin** (`admin@sms.edu` / `Admin@123`) -> verify full visibility across all students, courses (with fee & instructor assignment), payments/revenue (`/payments`), and user roles (`/users`).
 - [ ] **Postman Smoke Test**: Duplicate the Postman environment, update `base_url` to `https://<backend-domain>/api`, and run the full collection (`postman/Student_Management_System.postman_collection.json`) via Collection Runner.
 
 ---
@@ -165,4 +165,4 @@ Update the table below with your live production URLs once deployed:
 | **Health Check Endpoint** | Production | `https://<your-render-service>.onrender.com/api/health` | Pending Deployment |
 | **Swagger / OpenAPI UI** | Production | `https://<your-render-service>.onrender.com/swagger-ui/index.html` | Pending Deployment |
 | **Database (Supabase PostgreSQL)** | Production | `https://supabase.com/dashboard/project/<your-project-ref>` | Configured |
-| **GitHub Repository** | Source | `https://github.com/<your-org-or-user>/Student_Enroll_System` | Active |
+| **GitHub Repository** | Source | `https://github.com/dewshan001/Student-Management-System` | Active |

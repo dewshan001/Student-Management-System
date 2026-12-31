@@ -36,6 +36,7 @@ pnpm-debug.log*
 .idea/
 *.iml
 .vscode/
+.github/modernize/
 .DS_Store
 Thumbs.db
 
