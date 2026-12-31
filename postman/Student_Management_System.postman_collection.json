@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "a4f92c10-8e3b-4c71-b62d-91d4f0a8e312",
     "name": "Student Management System API",
-    "description": "Production-grade Postman Collection (v2.1.0) for the Student Management System (Spring Boot + Supabase PostgreSQL + JWT RBAC). Matches docs/API_CONTRACT.md 100%.\n\nQuick Start:\n1. Import this collection and Student_Management_System.postman_environment.json.\n2. Select the 'Student Management System - Local' environment.\n3. Run requests sequentially via Collection Runner, or start with '02 - Authentication -> Login as Admin' to populate {{jwt_token}}.",
+    "description": "Production-grade Postman Collection (v2.1.0) for the Student Management System (Spring Boot + Supabase PostgreSQL / Dev H2 + JWT RBAC + Role-Based Data Scoping + Paid Self-Enrollment). Matches docs/API_CONTRACT.md 100%.\n\nQuick Start:\n1. Import this collection and Student_Management_System.postman_environment.json.\n2. Select the 'Student Management System - Local' environment.\n3. Run requests sequentially via Collection Runner, or start with '02 - Authentication' to populate {{jwt_token}}, {{instructor_token}}, and {{student_token}}.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -49,6 +49,11 @@
     {
       "key": "dup_course_id",
       "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "course_instructor_id",
+      "value": "null",
       "type": "string"
     }
   ],
@@ -102,7 +107,7 @@
     },
     {
       "name": "02 - Authentication",
-      "description": "User registration, role-specific JWT login (auto-saving tokens to environment variables), and current user verification.",
+      "description": "User registration (auto-linking STUDENT records via user_id), role-specific JWT login (auto-saving tokens), and current user verification.",
       "item": [
         {
           "name": "Register New User",
@@ -156,7 +161,7 @@
                 "register"
               ]
             },
-            "description": "Registers a new STUDENT account using a unique timestamped email and saves the created user's ID to {{user_id}} for Admin RBAC tests."
+            "description": "Registers a new STUDENT account using a unique timestamped email (auto-creates a linked Student record) and saves {{user_id}} for Admin RBAC tests."
           },
           "response": []
         },
@@ -225,12 +230,15 @@
                   "    pm.response.to.have.status(200);",
                   "});",
                   "",
-                  "pm.test('Instructor login returns JWT and saves instructor_token', function () {",
+                  "pm.test('Instructor login returns JWT and saves instructor_token & instructor_user_id', function () {",
                   "    const data = pm.response.json();",
                   "    pm.expect(data.token).to.be.a('string').and.not.empty;",
+                  "    pm.expect(data.tokenType).to.eql('Bearer');",
                   "    pm.expect(data.user.email).to.eql('instructor@sms.edu');",
                   "    pm.expect(data.user.role).to.eql('INSTRUCTOR');",
                   "    pm.environment.set('instructor_token', data.token);",
+                  "    pm.environment.set('instructor_user_id', String(data.user.id));",
+                  "    pm.collectionVariables.set('course_instructor_id', String(data.user.id));",
                   "});"
                 ]
               }
@@ -261,7 +269,7 @@
                 "login"
               ]
             },
-            "description": "Authenticates with the seeded Instructor account and saves the JWT into {{instructor_token}}."
+            "description": "Authenticates with the seeded Instructor account (Dr. Nimal Fernando, linked to CS101 & SE301) and saves {{instructor_token}} and {{instructor_user_id}}."
           },
           "response": []
         },
@@ -280,6 +288,7 @@
                   "pm.test('Student login returns JWT and saves student_token', function () {",
                   "    const data = pm.response.json();",
                   "    pm.expect(data.token).to.be.a('string').and.not.empty;",
+                  "    pm.expect(data.tokenType).to.eql('Bearer');",
                   "    pm.expect(data.user.email).to.eql('student@sms.edu');",
                   "    pm.expect(data.user.role).to.eql('STUDENT');",
                   "    pm.environment.set('student_token', data.token);",
@@ -313,7 +322,7 @@
                 "login"
               ]
             },
-            "description": "Authenticates with the seeded Student account and saves the JWT into {{student_token}} for RBAC 403 verification."
+            "description": "Authenticates with the seeded Student account (Amal Silva, STU-2026-001) and saves {{student_token}} for Student Dashboard, Paid Self-Enrollment, and RBAC 403 verification."
           },
           "response": []
         },
@@ -329,7 +338,7 @@
                   "    pm.response.to.have.status(200);",
                   "});",
                   "",
-                  "pm.test('Returns authenticated Admin UserDto', function () {",
+                  "pm.test('Returns authenticated Admin UserDto without passwordHash', function () {",
                   "    const user = pm.response.json();",
                   "    pm.expect(user.id).to.be.a('number');",
                   "    pm.expect(user.email).to.eql('admin@sms.edu');",
@@ -362,10 +371,10 @@
     },
     {
       "name": "03 - Dashboard",
-      "description": "Aggregated academic KPIs, status breakdowns, top courses, and recent student records.",
+      "description": "Role-scoped dashboards: global Admin KPIs, Instructor-scoped course/revenue KPIs, and personal Student Dashboard.",
       "item": [
         {
-          "name": "Get Dashboard Stats",
+          "name": "Get Admin Dashboard Stats",
           "event": [
             {
               "listen": "test",
@@ -376,13 +385,16 @@
                   "    pm.response.to.have.status(200);",
                   "});",
                   "",
-                  "pm.test('Returns complete DashboardStats payload', function () {",
+                  "pm.test('Returns global ADMIN DashboardStats payload with revenue & payments', function () {",
                   "    const data = pm.response.json();",
+                  "    pm.expect(data.scope).to.eql('ADMIN');",
                   "    pm.expect(data.totalStudents).to.be.a('number');",
                   "    pm.expect(data.activeStudents).to.be.a('number');",
                   "    pm.expect(data.totalCourses).to.be.a('number');",
                   "    pm.expect(data.openCourses).to.be.a('number');",
                   "    pm.expect(data.totalEnrollments).to.be.a('number');",
+                  "    pm.expect(data.totalRevenue).to.be.a('number');",
+                  "    pm.expect(data.totalPayments).to.be.a('number');",
                   "    pm.expect(data.studentsByStatus).to.be.an('object');",
                   "    pm.expect(data.topCourses).to.be.an('array');",
                   "    pm.expect(data.recentStudents).to.be.an('array');",
@@ -404,7 +416,120 @@
                 "stats"
               ]
             },
-            "description": "Fetches real-time KPI counts, GPA average, status distribution, top courses, and recent students."
+            "description": "Fetches system-wide KPI counts, GPA average, tuition revenue/payments, status distribution, top courses, and recent students (ADMIN)."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Instructor-Scoped Dashboard Stats",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Returns INSTRUCTOR-scoped DashboardStats payload', function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.scope).to.eql('INSTRUCTOR');",
+                  "    pm.expect(data.totalCourses).to.be.a('number');",
+                  "    pm.expect(data.totalStudents).to.be.a('number');",
+                  "    pm.expect(data.totalEnrollments).to.be.a('number');",
+                  "    pm.expect(data.totalRevenue).to.be.a('number');",
+                  "    pm.expect(data.totalPayments).to.be.a('number');",
+                  "    pm.expect(data.topCourses).to.be.an('array');",
+                  "    pm.expect(data.recentStudents).to.be.an('array');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{instructor_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/dashboard/stats",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "dashboard",
+                "stats"
+              ]
+            },
+            "description": "Fetches dashboard metrics scoped strictly to the authenticated instructor's own courses and enrolled students."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Student Dashboard",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Returns personal StudentDashboardDto with own enrollments, availableCourses & payments', function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.student).to.be.an('object');",
+                  "    pm.expect(data.student.id).to.be.a('number');",
+                  "    pm.expect(data.enrolledCoursesCount).to.be.a('number');",
+                  "    pm.expect(data.completedCoursesCount).to.be.a('number');",
+                  "    pm.expect(data.totalCredits).to.be.a('number');",
+                  "    pm.expect(data.totalPaid).to.be.a('number');",
+                  "    pm.expect(data.paymentsCount).to.be.a('number');",
+                  "    pm.expect(data.enrollments).to.be.an('array');",
+                  "    pm.expect(data.availableCourses).to.be.an('array');",
+                  "    pm.expect(data.recentPayments).to.be.an('array');",
+                  "    if (data.availableCourses.length > 0) {",
+                  "        pm.environment.set('pay_course_id', String(data.availableCourses[0].id));",
+                  "    }",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{student_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/dashboard/student",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "dashboard",
+                "student"
+              ]
+            },
+            "description": "Fetches the authenticated student's own academic dashboard (STUDENT only) and saves an open course ID to {{pay_course_id}} for Paid Self-Enrollment."
           },
           "response": []
         }
@@ -412,10 +537,10 @@
     },
     {
       "name": "04 - Students",
-      "description": "Full CRUD lifecycle for student records including search, status filtering, pagination, and detail retrieval.",
+      "description": "CRUD lifecycle for student records (ADMIN full access, INSTRUCTOR scoped to enrolled students in own courses, STUDENT 403).",
       "item": [
         {
-          "name": "List / Search / Filter Students",
+          "name": "List / Search / Filter Students (Admin)",
           "event": [
             {
               "listen": "test",
@@ -478,7 +603,73 @@
                 }
               ]
             },
-            "description": "Lists paginated students with optional search, status filter, and sorting."
+            "description": "Lists all paginated students with optional search, status filter, and sorting (ADMIN)."
+          },
+          "response": []
+        },
+        {
+          "name": "List Instructor-Scoped Students",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Returns paginated list scoped to students enrolled in instructor courses', function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.content).to.be.an('array');",
+                  "    pm.expect(data.page).to.eql(0);",
+                  "    pm.expect(data.totalElements).to.be.a('number');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{instructor_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/students?page=0&size=10&sortBy=id&sortDir=desc",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "students"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0"
+                },
+                {
+                  "key": "size",
+                  "value": "10"
+                },
+                {
+                  "key": "sortBy",
+                  "value": "id"
+                },
+                {
+                  "key": "sortDir",
+                  "value": "desc"
+                }
+              ]
+            },
+            "description": "Lists only students enrolled in the authenticated instructor's courses using {{instructor_token}}."
           },
           "response": []
         },
@@ -556,10 +747,11 @@
                   "    pm.response.to.have.status(200);",
                   "});",
                   "",
-                  "pm.test('Returns Student detail including enrollments list', function () {",
+                  "pm.test('Returns StudentDetailDto including enrollments and payments arrays', function () {",
                   "    const data = pm.response.json();",
                   "    pm.expect(String(data.id)).to.eql(pm.environment.get('student_id'));",
                   "    pm.expect(data.enrollments).to.be.an('array');",
+                  "    pm.expect(data.payments).to.be.an('array');",
                   "    pm.expect(data.enrolledCoursesCount).to.be.a('number');",
                   "});"
                 ]
@@ -579,7 +771,7 @@
                 "{{student_id}}"
               ]
             },
-            "description": "Fetches a single student record by {{student_id}}, including enrolled courses."
+            "description": "Fetches a single student record by {{student_id}}, including enrollments and payment receipts."
           },
           "response": []
         },
@@ -668,7 +860,7 @@
     },
     {
       "name": "05 - Courses",
-      "description": "Full CRUD lifecycle for courses (ADMIN write/delete, authenticated read).",
+      "description": "Full CRUD lifecycle for courses including tuition fee and instructor assignment (ADMIN write/delete, role-scoped read).",
       "item": [
         {
           "name": "List / Search / Filter Courses",
@@ -682,12 +874,16 @@
                   "    pm.response.to.have.status(200);",
                   "});",
                   "",
-                  "pm.test('Returns paginated CourseDto envelope', function () {",
+                  "pm.test('Returns paginated CourseDto envelope including fee metadata', function () {",
                   "    const data = pm.response.json();",
                   "    pm.expect(data.content).to.be.an('array');",
                   "    pm.expect(data.page).to.eql(0);",
                   "    pm.expect(data.size).to.eql(10);",
                   "    pm.expect(data.totalElements).to.be.a('number');",
+                  "    if (data.content.length > 0) {",
+                  "        pm.expect(data.content[0]).to.have.property('fee');",
+                  "        pm.expect(data.content[0]).to.have.property('taughtByCurrentUser');",
+                  "    }",
                   "});"
                 ]
               }
@@ -740,6 +936,69 @@
           "response": []
         },
         {
+          "name": "List Instructor Courses (mineOnly=true)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Returns only courses taught by authenticated instructor', function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.content).to.be.an('array');",
+                  "    data.content.forEach(function (course) {",
+                  "        pm.expect(course.taughtByCurrentUser).to.eql(true);",
+                  "    });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{instructor_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/courses?mineOnly=true&page=0&size=10",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "courses"
+              ],
+              "query": [
+                {
+                  "key": "mineOnly",
+                  "value": "true"
+                },
+                {
+                  "key": "page",
+                  "value": "0"
+                },
+                {
+                  "key": "size",
+                  "value": "10"
+                }
+              ]
+            },
+            "description": "Lists courses assigned to the authenticated instructor (?mineOnly=true)."
+          },
+          "response": []
+        },
+        {
           "name": "Create Course",
           "event": [
             {
@@ -748,7 +1007,9 @@
                 "type": "text/javascript",
                 "exec": [
                   "const suffix = String(Date.now()).slice(-4);",
-                  "pm.collectionVariables.set('created_course_code', 'SE' + suffix);"
+                  "pm.collectionVariables.set('created_course_code', 'SE' + suffix);",
+                  "const instId = pm.environment.get('instructor_user_id');",
+                  "pm.collectionVariables.set('course_instructor_id', instId ? instId : 'null');"
                 ]
               }
             },
@@ -761,12 +1022,13 @@
                   "    pm.response.to.have.status(201);",
                   "});",
                   "",
-                  "pm.test('Course is created and course_id is saved', function () {",
+                  "pm.test('Course is created with fee and course_id is saved', function () {",
                   "    const data = pm.response.json();",
                   "    pm.expect(data.id).to.be.a('number');",
                   "    pm.expect(data.courseCode).to.eql(pm.collectionVariables.get('created_course_code'));",
                   "    pm.expect(data.status).to.eql('OPEN');",
                   "    pm.expect(data.maxCapacity).to.eql(35);",
+                  "    pm.expect(data.fee).to.eql(350);",
                   "    pm.environment.set('course_id', String(data.id));",
                   "    pm.collectionVariables.set('course_deleted', 'false');",
                   "});"
@@ -784,7 +1046,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"courseCode\": \"{{created_course_code}}\",\n  \"title\": \"Cloud Native Engineering\",\n  \"description\": \"Spring Boot microservices, Docker containers, and PostgreSQL cloud operations.\",\n  \"credits\": 4,\n  \"department\": \"Software Engineering\",\n  \"instructorName\": \"Dr. Nimal Fernando\",\n  \"semester\": \"Fall 2026\",\n  \"maxCapacity\": 35,\n  \"status\": \"OPEN\"\n}"
+              "raw": "{\n  \"courseCode\": \"{{created_course_code}}\",\n  \"title\": \"Cloud Native Engineering\",\n  \"description\": \"Spring Boot microservices, Docker containers, and PostgreSQL cloud operations.\",\n  \"credits\": 4,\n  \"department\": \"Software Engineering\",\n  \"instructorName\": \"Dr. Nimal Fernando\",\n  \"instructorUserId\": {{course_instructor_id}},\n  \"semester\": \"Fall 2026\",\n  \"maxCapacity\": 35,\n  \"fee\": 350.00,\n  \"status\": \"OPEN\"\n}"
             },
             "url": {
               "raw": "{{base_url}}/courses",
@@ -795,7 +1057,7 @@
                 "courses"
               ]
             },
-            "description": "Creates a new OPEN course (ADMIN only) and auto-saves {{course_id}}."
+            "description": "Creates a new OPEN course with tuition fee and optional instructorUserId (ADMIN only) and auto-saves {{course_id}}."
           },
           "response": []
         },
@@ -811,9 +1073,10 @@
                   "    pm.response.to.have.status(200);",
                   "});",
                   "",
-                  "pm.test('Returns CourseDetailDto with enrollments array', function () {",
+                  "pm.test('Returns CourseDetailDto with fee and enrollments array', function () {",
                   "    const data = pm.response.json();",
                   "    pm.expect(String(data.id)).to.eql(pm.environment.get('course_id'));",
+                  "    pm.expect(data.fee).to.be.a('number');",
                   "    pm.expect(data.enrollments).to.be.an('array');",
                   "    pm.expect(data.enrolledCount).to.be.a('number');",
                   "});"
@@ -834,7 +1097,7 @@
                 "{{course_id}}"
               ]
             },
-            "description": "Fetches detailed information and enrolled student roster for {{course_id}}."
+            "description": "Fetches detailed information and enrolled student roster for {{course_id}} (role-scoped for STUDENT/INSTRUCTOR, full roster for ADMIN)."
           },
           "response": []
         },
@@ -850,10 +1113,11 @@
                   "    pm.response.to.have.status(200);",
                   "});",
                   "",
-                  "pm.test('Course capacity and title updated', function () {",
+                  "pm.test('Course capacity, fee, and title updated', function () {",
                   "    const data = pm.response.json();",
                   "    pm.expect(String(data.id)).to.eql(pm.environment.get('course_id'));",
                   "    pm.expect(data.maxCapacity).to.eql(40);",
+                  "    pm.expect(data.fee).to.eql(375);",
                   "    pm.expect(data.title).to.eql('Cloud Native & Distributed Systems');",
                   "});"
                 ]
@@ -870,7 +1134,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"courseCode\": \"{{created_course_code}}\",\n  \"title\": \"Cloud Native & Distributed Systems\",\n  \"description\": \"Updated syllabus covering Spring Boot 3, Docker, Kubernetes basics, and PostgreSQL tuning.\",\n  \"credits\": 4,\n  \"department\": \"Software Engineering\",\n  \"instructorName\": \"Dr. Nimal Fernando\",\n  \"semester\": \"Fall 2026\",\n  \"maxCapacity\": 40,\n  \"status\": \"OPEN\"\n}"
+              "raw": "{\n  \"courseCode\": \"{{created_course_code}}\",\n  \"title\": \"Cloud Native & Distributed Systems\",\n  \"description\": \"Updated syllabus covering Spring Boot 3, Docker, Kubernetes basics, and PostgreSQL tuning.\",\n  \"credits\": 4,\n  \"department\": \"Software Engineering\",\n  \"instructorName\": \"Dr. Nimal Fernando\",\n  \"instructorUserId\": {{course_instructor_id}},\n  \"semester\": \"Fall 2026\",\n  \"maxCapacity\": 40,\n  \"fee\": 375.00,\n  \"status\": \"OPEN\"\n}"
             },
             "url": {
               "raw": "{{base_url}}/courses/{{course_id}}",
@@ -882,7 +1146,7 @@
                 "{{course_id}}"
               ]
             },
-            "description": "Updates course title, description, and maxCapacity for {{course_id}} (ADMIN only)."
+            "description": "Updates course title, description, fee, and maxCapacity for {{course_id}} (ADMIN only)."
           },
           "response": []
         },
@@ -922,11 +1186,283 @@
       ]
     },
     {
-      "name": "06 - Enrollments",
-      "description": "Enroll students in OPEN courses, list enrollments, update grades/status, and drop enrollments.",
+      "name": "06 - Payments & Paid Self-Enrollment",
+      "description": "Atomic paid course self-enrollment (POST /api/payments/pay-and-enroll) and role-scoped payment history (GET /api/payments) across STUDENT, INSTRUCTOR, and ADMIN roles.",
       "item": [
         {
-          "name": "Enroll Student",
+          "name": "Student Pay & Self-Enroll (CARD)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Ensure {{pay_course_id}} points to an OPEN course the student is not yet enrolled in (idempotent across repeated runs)",
+                  "const baseUrl = pm.environment.get('base_url');",
+                  "const studentToken = pm.environment.get('student_token');",
+                  "const adminToken = pm.environment.get('jwt_token');",
+                  "if (studentToken) {",
+                  "    pm.sendRequest({",
+                  "        url: baseUrl + '/dashboard/student',",
+                  "        method: 'GET',",
+                  "        header: { 'Authorization': 'Bearer ' + studentToken }",
+                  "    }, function (err, res) {",
+                  "        if (!err && res && res.code === 200) {",
+                  "            const dash = res.json();",
+                  "            if (dash.availableCourses && dash.availableCourses.length > 0) {",
+                  "                pm.environment.set('pay_course_id', String(dash.availableCourses[0].id));",
+                  "            } else if (adminToken) {",
+                  "                const suffix = String(Date.now()).slice(-4);",
+                  "                pm.sendRequest({",
+                  "                    url: baseUrl + '/courses',",
+                  "                    method: 'POST',",
+                  "                    header: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + adminToken },",
+                  "                    body: {",
+                  "                        mode: 'raw',",
+                  "                        raw: JSON.stringify({",
+                  "                            courseCode: 'PAY' + suffix,",
+                  "                            title: 'FinTech & Payment Systems',",
+                  "                            description: 'Course created for automated Pay & Enroll verification.',",
+                  "                            credits: 3,",
+                  "                            department: 'Computer Science',",
+                  "                            instructorName: 'Dr. Nimal Fernando',",
+                  "                            semester: 'Fall 2026',",
+                  "                            maxCapacity: 30,",
+                  "                            fee: 290.00,",
+                  "                            status: 'OPEN'",
+                  "                        })",
+                  "                    }",
+                  "                }, function (cErr, cRes) {",
+                  "                    if (!cErr && cRes && cRes.code === 201) {",
+                  "                        pm.environment.set('pay_course_id', String(cRes.json().id));",
+                  "                    }",
+                  "                });",
+                  "            }",
+                  "        }",
+                  "    });",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 201 Created', function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "",
+                  "pm.test('Returns PayAndEnrollResponse with PCI-safe PaymentDto and PAID EnrollmentDto', function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.payment).to.be.an('object');",
+                  "    pm.expect(data.payment.id).to.be.a('number');",
+                  "    pm.expect(data.payment.paymentMethod).to.eql('CARD');",
+                  "    pm.expect(data.payment.cardLast4).to.eql('4242');",
+                  "    pm.expect(data.payment.cardHolderName).to.eql('Amal Silva');",
+                  "    pm.expect(data.payment.currency).to.eql('USD');",
+                  "    pm.expect(data.payment.status).to.eql('PAID');",
+                  "    pm.expect(data.payment.transactionReference).to.be.a('string').and.not.empty;",
+                  "    pm.expect(data.enrollment).to.be.an('object');",
+                  "    pm.expect(data.enrollment.status).to.eql('ENROLLED');",
+                  "    pm.expect(data.enrollment.paymentStatus).to.eql('PAID');",
+                  "    pm.expect(data.enrollment.paymentId).to.eql(data.payment.id);",
+                  "    pm.expect(data.enrollment.transactionReference).to.eql(data.payment.transactionReference);",
+                  "    pm.environment.set('payment_id', String(data.payment.id));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{student_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"courseId\": {{pay_course_id}},\n  \"studentId\": null,\n  \"paymentMethod\": \"CARD\",\n  \"cardHolderName\": \"Amal Silva\",\n  \"cardNumber\": \"4242424242424242\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/payments/pay-and-enroll",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "payments",
+                "pay-and-enroll"
+              ]
+            },
+            "description": "Student pays the course fee via CARD and enrolls in {{pay_course_id}} atomically. Only the last 4 digits are persisted."
+          },
+          "response": []
+        },
+        {
+          "name": "List Own Payments (Student)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Returns only the logged-in student payments', function () {",
+                  "    const list = pm.response.json();",
+                  "    pm.expect(list).to.be.an('array').and.not.empty;",
+                  "    const studentId = list[0].studentId;",
+                  "    list.forEach(function (p) {",
+                  "        pm.expect(p.studentId).to.eql(studentId);",
+                  "        pm.expect(p).to.have.property('transactionReference');",
+                  "        pm.expect(p).to.have.property('amount');",
+                  "    });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{student_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/payments",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "payments"
+              ]
+            },
+            "description": "Lists payment receipts belonging strictly to the authenticated STUDENT."
+          },
+          "response": []
+        },
+        {
+          "name": "List Course Payments (Instructor)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Returns array of PaymentDto scoped to instructor courses', function () {",
+                  "    const list = pm.response.json();",
+                  "    pm.expect(list).to.be.an('array');",
+                  "    if (list.length > 0) {",
+                  "        pm.expect(list[0]).to.have.property('courseId');",
+                  "        pm.expect(list[0]).to.have.property('amount');",
+                  "        pm.expect(list[0]).to.have.property('status');",
+                  "    }",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{instructor_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/payments",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "payments"
+              ]
+            },
+            "description": "Lists payment records scoped strictly to courses taught by the authenticated INSTRUCTOR."
+          },
+          "response": []
+        },
+        {
+          "name": "List All Payments (Admin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Returns all system PaymentDto records', function () {",
+                  "    const list = pm.response.json();",
+                  "    pm.expect(list).to.be.an('array').and.not.empty;",
+                  "    pm.expect(list[0]).to.have.property('studentId');",
+                  "    pm.expect(list[0]).to.have.property('courseId');",
+                  "    pm.expect(list[0]).to.have.property('amount');",
+                  "    pm.expect(list[0]).to.have.property('paymentMethod');",
+                  "    pm.expect(list[0]).to.have.property('transactionReference');",
+                  "    pm.expect(list[0]).to.have.property('status');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/payments",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "payments"
+              ]
+            },
+            "description": "Lists all payment records across all students and courses (ADMIN)."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "07 - Enrollments",
+      "description": "Staff-managed enrollment operations (ADMIN all courses, INSTRUCTOR own courses only; STUDENT must use 06 - Payments & Paid Self-Enrollment).",
+      "item": [
+        {
+          "name": "Enroll Student (Admin)",
           "event": [
             {
               "listen": "prerequest",
@@ -979,6 +1515,7 @@
                   "                instructorName: 'Dr. Nimal Fernando',",
                   "                semester: 'Fall 2026',",
                   "                maxCapacity: 30,",
+                  "                fee: 280.00,",
                   "                status: 'OPEN'",
                   "            })",
                   "        }",
@@ -1001,12 +1538,13 @@
                   "    pm.response.to.have.status(201);",
                   "});",
                   "",
-                  "pm.test('Enrollment created and enrollment_id saved', function () {",
+                  "pm.test('Enrollment created with paymentStatus and enrollment_id saved', function () {",
                   "    const data = pm.response.json();",
                   "    pm.expect(data.id).to.be.a('number');",
                   "    pm.expect(String(data.studentId)).to.eql(pm.environment.get('student_id'));",
                   "    pm.expect(String(data.courseId)).to.eql(pm.environment.get('course_id'));",
                   "    pm.expect(data.status).to.eql('ENROLLED');",
+                  "    pm.expect(data.paymentStatus).to.be.a('string').and.not.empty;",
                   "    pm.environment.set('enrollment_id', String(data.id));",
                   "});"
                 ]
@@ -1034,7 +1572,7 @@
                 "enrollments"
               ]
             },
-            "description": "Enrolls {{student_id}} in {{course_id}} and auto-saves {{enrollment_id}}."
+            "description": "Enrolls {{student_id}} in {{course_id}} as ADMIN and auto-saves {{enrollment_id}}."
           },
           "response": []
         },
@@ -1050,12 +1588,13 @@
                   "    pm.response.to.have.status(200);",
                   "});",
                   "",
-                  "pm.test('Returns array of EnrollmentDto records', function () {",
+                  "pm.test('Returns array of EnrollmentDto records with payment metadata', function () {",
                   "    const list = pm.response.json();",
                   "    pm.expect(list).to.be.an('array');",
                   "    if (list.length > 0) {",
                   "        pm.expect(list[0]).to.have.property('studentId');",
                   "        pm.expect(list[0]).to.have.property('courseId');",
+                  "        pm.expect(list[0]).to.have.property('paymentStatus');",
                   "        const currentId = pm.environment.get('enrollment_id');",
                   "        const existing = list.find(e => String(e.id) !== currentId) || list[0];",
                   "        pm.collectionVariables.set('dup_student_id', String(existing.studentId));",
@@ -1078,7 +1617,7 @@
                 "enrollments"
               ]
             },
-            "description": "Lists enrollments (supports optional ?studentId=&courseId= query parameters) and records an active pair for the 409 Duplicate Enrollment test."
+            "description": "Lists enrollments (supports optional ?studentId=&courseId= query parameters; strictly role-scoped) and records an active pair for the 409 Duplicate Enrollment test."
           },
           "response": []
         },
@@ -1126,7 +1665,7 @@
                 "{{enrollment_id}}"
               ]
             },
-            "description": "Updates grade and status for {{enrollment_id}} (ADMIN / INSTRUCTOR)."
+            "description": "Updates grade and status for {{enrollment_id}} (ADMIN all / INSTRUCTOR own courses only)."
           },
           "response": []
         },
@@ -1158,15 +1697,15 @@
                 "{{enrollment_id}}"
               ]
             },
-            "description": "Drops enrollment {{enrollment_id}} (ADMIN / INSTRUCTOR)."
+            "description": "Drops enrollment {{enrollment_id}} (ADMIN all / INSTRUCTOR own courses only)."
           },
           "response": []
         }
       ]
     },
     {
-      "name": "07 - Users (Admin RBAC)",
-      "description": "Admin-only user directory, role updates, and account status toggles.",
+      "name": "08 - Users (Admin RBAC)",
+      "description": "Admin-only user directory, instructor lookup for course assignment, role updates, and account status toggles.",
       "item": [
         {
           "name": "List Users",
@@ -1210,6 +1749,48 @@
               ]
             },
             "description": "Lists all registered platform users (ADMIN only)."
+          },
+          "response": []
+        },
+        {
+          "name": "List Instructors (Admin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Returns only INSTRUCTOR UserDto accounts without password hashes', function () {",
+                  "    const instructors = pm.response.json();",
+                  "    pm.expect(instructors).to.be.an('array').and.not.empty;",
+                  "    instructors.forEach(function (inst) {",
+                  "        pm.expect(inst.role).to.eql('INSTRUCTOR');",
+                  "        pm.expect(inst).to.not.have.property('passwordHash');",
+                  "    });",
+                  "    pm.environment.set('instructor_user_id', String(instructors[0].id));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/users/instructors",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "users",
+                "instructors"
+              ]
+            },
+            "description": "Lists all INSTRUCTOR user accounts for course assignment dropdowns (ADMIN only)."
           },
           "response": []
         },
@@ -1312,8 +1893,8 @@
       ]
     },
     {
-      "name": "08 - Security & Validation Tests",
-      "description": "Negative tests verifying 401 authentication enforcement, 400 Jakarta validation fieldErrors, 403 RBAC authorization, and 409 duplicate conflict handling.",
+      "name": "09 - Security & Validation Tests",
+      "description": "Negative security & validation tests verifying 401 authentication enforcement, 400 Jakarta validation fieldErrors, strict 403 RBAC & payment-gate enforcement for STUDENT/INSTRUCTOR, and 409 duplicate conflict handling.",
       "item": [
         {
           "name": "Unauthenticated Request (401)",
@@ -1458,6 +2039,160 @@
           "response": []
         },
         {
+          "name": "Student Trying to List Students (403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 403 Forbidden', function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});",
+                  "",
+                  "pm.test('Returns standard 403 ErrorResponse JSON', function () {",
+                  "    const err = pm.response.json();",
+                  "    pm.expect(err.status).to.eql(403);",
+                  "    pm.expect(err.timestamp).to.be.a('string').and.not.empty;",
+                  "    pm.expect(err.path).to.include('/api/students');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{student_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/students",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "students"
+              ]
+            },
+            "description": "Verifies STUDENT cannot list other students via GET /api/students; expects 403 Forbidden."
+          },
+          "response": []
+        },
+        {
+          "name": "Student Trying to View Staff Dashboard Stats (403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 403 Forbidden', function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});",
+                  "",
+                  "pm.test('Returns standard 403 ErrorResponse JSON', function () {",
+                  "    const err = pm.response.json();",
+                  "    pm.expect(err.status).to.eql(403);",
+                  "    pm.expect(err.timestamp).to.be.a('string').and.not.empty;",
+                  "    pm.expect(err.path).to.include('/api/dashboard/stats');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{student_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/dashboard/stats",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "dashboard",
+                "stats"
+              ]
+            },
+            "description": "Verifies STUDENT cannot access Admin/Instructor GET /api/dashboard/stats; expects 403 Forbidden."
+          },
+          "response": []
+        },
+        {
+          "name": "Student Trying to Enroll Without Payment (403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 403 Forbidden', function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});",
+                  "",
+                  "pm.test('Returns standard 403 ErrorResponse JSON', function () {",
+                  "    const err = pm.response.json();",
+                  "    pm.expect(err.status).to.eql(403);",
+                  "    pm.expect(err.timestamp).to.be.a('string').and.not.empty;",
+                  "    pm.expect(err.path).to.include('/api/enrollments');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{student_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"studentId\": 1,\n  \"courseId\": {{pay_course_id}},\n  \"status\": \"ENROLLED\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/enrollments",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "enrollments"
+              ]
+            },
+            "description": "Verifies STUDENT cannot bypass tuition payment by calling POST /api/enrollments directly (must use POST /api/payments/pay-and-enroll); expects 403 Forbidden."
+          },
+          "response": []
+        },
+        {
           "name": "Student Trying to Create Course (403)",
           "event": [
             {
@@ -1499,7 +2234,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"courseCode\": \"HACK101\",\n  \"title\": \"Unauthorized Course Creation\",\n  \"credits\": 3,\n  \"department\": \"Computer Science\",\n  \"instructorName\": \"Student User\",\n  \"semester\": \"Fall 2026\",\n  \"maxCapacity\": 25,\n  \"status\": \"OPEN\"\n}"
+              "raw": "{\n  \"courseCode\": \"HACK101\",\n  \"title\": \"Unauthorized Course Creation\",\n  \"credits\": 3,\n  \"department\": \"Computer Science\",\n  \"instructorName\": \"Student User\",\n  \"semester\": \"Fall 2026\",\n  \"maxCapacity\": 25,\n  \"fee\": 200.00,\n  \"status\": \"OPEN\"\n}"
             },
             "url": {
               "raw": "{{base_url}}/courses",
@@ -1511,6 +2246,55 @@
               ]
             },
             "description": "Authenticates with {{student_token}} (STUDENT role) and attempts to create a course; expects 403 Forbidden."
+          },
+          "response": []
+        },
+        {
+          "name": "Instructor Trying to Access Student Dashboard (403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 403 Forbidden', function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});",
+                  "",
+                  "pm.test('Returns standard 403 ErrorResponse JSON', function () {",
+                  "    const err = pm.response.json();",
+                  "    pm.expect(err.status).to.eql(403);",
+                  "    pm.expect(err.timestamp).to.be.a('string').and.not.empty;",
+                  "    pm.expect(err.path).to.include('/api/dashboard/student');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{instructor_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/dashboard/student",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "dashboard",
+                "student"
+              ]
+            },
+            "description": "Verifies INSTRUCTOR cannot access the STUDENT-only GET /api/dashboard/student endpoint; expects 403 Forbidden."
           },
           "response": []
         },

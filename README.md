@@ -9,7 +9,7 @@
 ![JWT](https://img.shields.io/badge/Auth-JWT%20RBAC-4F46E5)
 ![Postman](https://img.shields.io/badge/QA-Postman%20v2.1-FF6C37?logo=postman&logoColor=white)
 
-A full-stack **Student Management System** built for the **Gamage Recruiters (PVT) Ltd. 5-Day Full Stack Development Onboarding Task** using **Next.js (TypeScript + Tailwind CSS)**, **Spring Boot 3 (Java 21 + Spring Security + JWT)**, and **Supabase PostgreSQL**.
+A full-stack **Student Management System** built for the **Gamage Recruiters (PVT) Ltd. 5-Day Full Stack Development Onboarding Task** using **Next.js (TypeScript + Tailwind CSS)**, **Spring Boot 3 (Java 21 + Spring Security + JWT)**, and **Supabase PostgreSQL** — complete with **role-scoped dashboards**, **instructor course scoping**, and **atomic paid course self-enrollment**.
 
 ---
 
@@ -17,11 +17,11 @@ A full-stack **Student Management System** built for the **Gamage Recruiters (PV
 
 | Day | Milestone | Implemented Deliverables |
 |---|---|---|
-| **Day 1** | Planning & Environment Setup | 3-tier architecture design, ER diagram, monorepo layout (`backend/`, `frontend/`, `database/`, `docs/`, `postman/`), Supabase PostgreSQL connection, environment templates |
-| **Day 2** | Database Design & Backend Core | Idempotent PostgreSQL schema & seed scripts (`users`, `students`, `courses`, `enrollments`), Spring Data JPA repositories, paginated search/filter CRUD APIs, capacity & duplicate checks, OpenAPI/Swagger UI |
-| **Day 3** | Frontend UI & API Integration | Responsive Next.js App Router dashboard, Students, Courses, Enrollments, and Users pages; Axios client with interceptors; loading skeletons, retryable error banners, and toast notifications |
-| **Day 4** | Authentication, Validation & Security | Stateless HS256 JWT authentication, BCrypt password hashing, 3-role RBAC (`ADMIN`, `INSTRUCTOR`, `STUDENT`), client + Jakarta Bean Validation with `fieldErrors`, uniform JSON error handling (`400`/`401`/`403`/`404`/`409`) |
-| **Day 5** | Testing, QA & Cloud Deployment | Spring Boot MockMvc integration test suite (H2 PostgreSQL mode), Postman v2.1 collection with automated `pm.test(...)` scripts, Docker & `render.yaml` backend config, Vercel frontend config, complete documentation |
+| **Day 1** | Planning & Environment Setup | 3-tier architecture design, 5-table ER diagram, monorepo layout (`backend/`, `frontend/`, `database/`, `docs/`, `postman/`), Supabase PostgreSQL connection + optional zero-config `dev` H2 profile |
+| **Day 2** | Database Design & Backend Core | Idempotent PostgreSQL schema & seed scripts (`users`, `students`, `courses`, `payments`, `enrollments`), course fees & instructor/student user links, Spring Data JPA repositories, paginated search/filter CRUD APIs, atomic Pay & Self-Enroll workflow, capacity & duplicate checks, OpenAPI/Swagger UI |
+| **Day 3** | Frontend UI & API Integration | Responsive Next.js App Router with role-tailored views: Student Dashboard & Paid Self-Enrollment checkout, Instructor-scoped Dashboard/Students/Courses/Enrollments/Payments, Admin Control Plane & Instructor assignment; Axios interceptors, loading skeletons, retryable error banners, and toasts |
+| **Day 4** | Authentication, Validation & Security | Stateless HS256 JWT authentication, BCrypt password hashing, auto-linking Student registration (`user_id`), strict 3-role RBAC & row-level data scoping (`ADMIN`, `INSTRUCTOR`, `STUDENT`), PCI-safe card last-4 storage, Jakarta Bean Validation with `fieldErrors`, uniform JSON error handling (`400`/`401`/`403`/`404`/`409`) |
+| **Day 5** | Testing, QA & Cloud Deployment | Spring Boot MockMvc integration test suite (H2 PostgreSQL mode), Postman v2.1 collection covering Payments, Paid Self-Enrollment, role-scoping & `403` security assertions, Docker & `render.yaml` backend config, Vercel frontend config, complete documentation |
 
 ---
 
@@ -31,11 +31,11 @@ A full-stack **Student Management System** built for the **Gamage Recruiters (PV
 flowchart LR
     User["Browser / Postman"] -->|"HTTPS"| Frontend["Next.js 15+ Frontend (Vercel)"]
     Frontend -->|"REST JSON + Bearer JWT"| Security["Spring Security + JwtAuthenticationFilter"]
-    Security -->|"RBAC @PreAuthorize"| Backend["Spring Boot 3.4 REST API (Render / Railway)"]
+    Security -->|"RBAC @PreAuthorize + Data Scoping"| Backend["Spring Boot 3.4 REST API (Render / Railway)"]
     Backend -->|"JDBC + HikariCP (SSL)"| Database[("Supabase PostgreSQL")]
 ```
 
-For detailed sequence diagrams, the full database ER diagram, and architectural decision records, see [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md).
+For detailed sequence diagrams, the 5-table database ER diagram, the Paid Self-Enrollment & Instructor Scoping workflows, and architectural decision records, see [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md).
 
 ---
 
@@ -47,8 +47,8 @@ Student_Enroll_System/
 ├── frontend/             # Next.js 15+ App Router UI (TypeScript, Tailwind CSS, Axios, Lucide)
 ├── database/             # Supabase PostgreSQL schema.sql & seed.sql
 ├── docs/
-│   ├── API_CONTRACT.md   # Shared DTOs, endpoints, status codes, and RBAC contract
-│   ├── ARCHITECTURE.md   # System architecture, JWT sequence, ER diagram & design decisions
+│   ├── API_CONTRACT.md   # Shared DTOs, endpoints, status codes, and RBAC/scoping contract
+│   ├── ARCHITECTURE.md   # System architecture, JWT & payment sequences, ER diagram & design decisions
 │   └── DEPLOYMENT.md     # Production deployment guide (Supabase + Render/Railway + Vercel)
 ├── postman/              # Postman v2.1.0 collection & environment with automated assertions
 ├── render.yaml           # Render Infrastructure-as-Code Blueprint for Docker deployment
@@ -63,15 +63,17 @@ Student_Enroll_System/
 - **Java JDK 21+** (works on JDK 21 / 22)
 - **Apache Maven 3.9+**
 - **Node.js 20+** and **npm**
-- **Supabase** PostgreSQL project (or local PostgreSQL 15+)
+- **Supabase** PostgreSQL project (or local PostgreSQL 15+), **or** use the built-in zero-config `dev` H2 profile below
 
 ### 1. Database Setup (Supabase PostgreSQL)
 1. Create a project on [Supabase](https://supabase.com/).
 2. Open the **Supabase SQL Editor** and execute:
-   - [`database/schema.sql`](./database/schema.sql) — creates `users`, `students`, `courses`, `enrollments`, indexes, constraints, and `updated_at` triggers.
+   - [`database/schema.sql`](./database/schema.sql) — creates `users`, `students`, `courses`, `payments`, `enrollments`, indexes, constraints, and `updated_at` triggers.
    - [`database/seed.sql`](./database/seed.sql) *(optional — the backend `DataSeeder` also seeds demo data automatically when `APP_SEED_ENABLED=true` and tables are empty)*.
 
 ### 2. Backend Setup (Spring Boot — Port `8080`)
+
+#### Option A: Connect to Supabase PostgreSQL (Default Profile)
 1. Copy `backend/.env.example` to `backend/.env` and fill in your Supabase database credentials and JWT secret:
    ```bash
    cp backend/.env.example backend/.env
@@ -81,7 +83,15 @@ Student_Enroll_System/
    cd backend
    mvn spring-boot:run
    ```
-   *(Windows PowerShell: ensure `$env:JAVA_HOME` points to JDK 21+, e.g. `$env:JAVA_HOME="C:\Program Files\Java\jdk-22"`.)*
+
+#### Option B: Zero-Config Local Development (`dev` Profile — In-Memory H2)
+Want to run and test locally without configuring Supabase or PostgreSQL? Activate the built-in `dev` profile (in-memory H2 in PostgreSQL compatibility mode with auto-seeded demo data):
+```bash
+cd backend
+mvn spring-boot:run "-Dspring-boot.run.profiles=dev"
+```
+*(Windows PowerShell: ensure `$env:JAVA_HOME` points to JDK 21+, e.g. `$env:JAVA_HOME="C:\Program Files\Java\jdk-22"`.)*
+
 3. Verify the API is running:
    - Health Check: `http://localhost:8080/api/health`
    - Swagger UI: `http://localhost:8080/swagger-ui/index.html`
@@ -110,12 +120,12 @@ Student_Enroll_System/
 
 | Variable | Required | Default | Description |
 |---|---|---|---|
-| `SPRING_PROFILES_ACTIVE` | Optional | `default` | Active Spring profile (`prod` for cloud, `test` for H2 tests) |
+| `SPRING_PROFILES_ACTIVE` | Optional | `default` | Active Spring profile (`dev` for zero-config in-memory H2, `prod` for cloud, `test` for JUnit tests) |
 | `SERVER_PORT` | Optional | `8080` | Server HTTP port (`PORT` is automatically honored in Docker/Render) |
-| `SMS_DB_URL` (or `DB_URL`) | **Yes** | — | JDBC PostgreSQL URL (`SMS_DB_*` takes precedence over global OS `DB_*` env vars; use Session Pooler `?sslmode=require&prepareThreshold=0` on IPv4 hosts) |
-| `SMS_DB_USERNAME` (or `DB_USERNAME`) | **Yes** | — | Database user (`postgres.<project-ref>` for Supabase Session Pooler, or `postgres` for Direct) |
-| `SMS_DB_PASSWORD` (or `DB_PASSWORD`) | **Yes** | — | Database password (`<your-supabase-password>`) |
-| `JWT_SECRET` | **Yes** | — | Secret signing key (>= 32 characters for HS256) |
+| `SMS_DB_URL` (or `DB_URL`) | **Yes** *(unless `dev`)* | — | JDBC PostgreSQL URL (`SMS_DB_*` takes precedence over global OS `DB_*` env vars; use Session Pooler `?sslmode=require&prepareThreshold=0` on IPv4 hosts) |
+| `SMS_DB_USERNAME` (or `DB_USERNAME`) | **Yes** *(unless `dev`)* | — | Database user (`postgres.<project-ref>` for Supabase Session Pooler, or `postgres` for Direct) |
+| `SMS_DB_PASSWORD` (or `DB_PASSWORD`) | **Yes** *(unless `dev`)* | — | Database password (`<your-supabase-password>`) |
+| `JWT_SECRET` | **Yes** | Dev fallback | Secret signing key (>= 32 characters for HS256) |
 | `JWT_EXPIRATION_MS` | Optional | `86400000` | JWT token lifetime in milliseconds (24 hours) |
 | `CORS_ALLOWED_ORIGINS` | **Yes** | `http://localhost:3000` | Comma-separated allowed frontend origins |
 | `APP_SEED_ENABLED` | Optional | `true` | Enables idempotent seeding of demo accounts & sample data on startup |
@@ -130,26 +140,36 @@ Student_Enroll_System/
 
 ## Default Seeded Demo Accounts
 
-When `APP_SEED_ENABLED=true` and the `users` table is empty, the backend automatically seeds three demo accounts alongside 8 students, 6 courses, and 12 enrollments:
+When `APP_SEED_ENABLED=true` and the `users` table is empty, the backend automatically seeds three demo accounts alongside **8 realistic students**, **6 courses with fees (`$200–$400`)**, **12 paid payments**, and **12 paid enrollments**:
 
-| Role | Email | Password | Capabilities |
+| Role | Email | Password | Seeded Scope & Capabilities |
 |---|---|---|---|
-| **Admin** | `admin@sms.edu` | `Admin@123` | Full access to Students, Courses, Enrollments, and User/Role management |
-| **Instructor** | `instructor@sms.edu` | `Instructor@123` | View Dashboard/Courses; create & edit Students; manage Enrollments & grades |
-| **Student** | `student@sms.edu` | `Student@123` | Read-only access to Dashboard, Students, Courses, and Enrollments |
+| **Admin** | `admin@sms.edu` | `Admin@123` | Global dashboard & revenue KPIs; full CRUD on Students, Courses (fees & instructor assignment), Enrollments, Payments, and User/Role management |
+| **Instructor** | `instructor@sms.edu` | `Instructor@123` | **Dr. Nimal Fernando** — linked to `CS101` & `SE301`; sees only own courses, enrolled students, payments, and scoped dashboard stats; manages enrollments/grades only for own courses |
+| **Student** | `student@sms.edu` | `Student@123` | **Amal Silva** — linked to `STU-2026-001`, enrolled & paid in `CS101` and `SE301`, with `CS204`, `DS210`, and `AI405` open to **Pay & Self-Enroll** via personal Student Dashboard |
 
 ---
 
-## Role-Based Access Control (RBAC) Overview
+## Role-Based Access Control (RBAC) & Data Scoping Overview
 
-| Resource | Public | `STUDENT` | `INSTRUCTOR` | `ADMIN` |
+| Endpoint Group | Public | `STUDENT` | `INSTRUCTOR` | `ADMIN` |
 |---|---|---|---|---|
-| Health & Auth (`/api/health`, `/api/auth/login`, `/api/auth/register`) | Allow | Allow | Allow | Allow |
-| Current User & Dashboard (`/api/auth/me`, `/api/dashboard/stats`) | `401` | Read | Read | Read |
-| Students (`GET` / `POST`, `PUT` / `DELETE`) | `401` | Read only | Read + Create/Edit | Full CRUD |
-| Courses (`GET` / `POST`, `PUT`, `DELETE`) | `401` | Read only | Read only | Full CRUD |
-| Enrollments (`GET` / `POST`, `PUT`, `DELETE`) | `401` | Read only | Full Manage | Full Manage |
-| Users Admin (`/api/users`, `PATCH .../role`, `PATCH .../status`) | `401` | `403` | `403` | Full Manage |
+| `GET /api/health`, `POST /api/auth/register`, `POST /api/auth/login` | Allow | Allow | Allow | Allow |
+| `GET /api/auth/me` | `401` | Allow | Allow | Allow |
+| `GET /api/dashboard/student` | `401` | **Own dashboard only** | `403` | `403` |
+| `GET /api/dashboard/stats` | `401` | `403` | **Own courses & students only** | **All system details** |
+| `GET /api/students`, `GET /api/students/{id}` | `401` | **`403`** | **Own enrolled students only** | **All students** |
+| `POST /api/students`, `PUT /api/students/{id}` | `401` | `403` | Create / edit own enrolled students | Full CRUD |
+| `DELETE /api/students/{id}` | `401` | `403` | `403` | Allow |
+| `GET /api/courses` | `401` | Catalog + own enrollment status (`?mineOnly=true`) | Catalog + `taughtByCurrentUser` (`?mineOnly=true`) | All courses |
+| `GET /api/courses/{id}` | `401` | Course info + **own enrollment only** | Full roster **only for own courses** (`enrollments: []` otherwise) | Full roster |
+| `POST / PUT / DELETE /api/courses` | `401` | `403` | `403` | Full CRUD |
+| `POST /api/payments/pay-and-enroll` | `401` | **Pay course fee & enroll self** | `403` | Pay & enroll for specified `studentId` |
+| `GET /api/payments` | `401` | **Own payments only** | **Own courses' payments only** | **All payments** |
+| `GET /api/enrollments` | `401` | **Own enrollments only** | **Own courses' enrollments only** | **All enrollments** |
+| `POST /api/enrollments` | `401` | **`403` (must pay via `/api/payments/pay-and-enroll`)** | Own courses only | All courses |
+| `PUT / DELETE /api/enrollments/{id}` | `401` | `403` | **Own courses only (`403` for others)** | All |
+| `GET /api/users`, `GET /api/users/instructors`, `PATCH /api/users/{id}/role`, `PATCH /api/users/{id}/status` | `401` | `403` | `403` | Full Manage |
 
 ---
 
@@ -160,25 +180,29 @@ Base URL: `http://localhost:8080/api` | Interactive OpenAPI Docs: **[http://loca
 | Module | Method & Path | Description |
 |---|---|---|
 | **Health** | `GET /api/health` | Service health & timestamp |
-| **Auth** | `POST /api/auth/register` | Register new user (`201 Created`) |
+| **Auth** | `POST /api/auth/register` | Register new user (`201 Created`; auto-links/creates `Student` record when `role=STUDENT`) |
 | **Auth** | `POST /api/auth/login` | Authenticate & receive JWT (`200 OK`) |
 | **Auth** | `GET /api/auth/me` | Get authenticated user profile |
-| **Dashboard** | `GET /api/dashboard/stats` | KPI totals, average GPA, status breakdown, top courses, recent students |
-| **Students** | `GET /api/students` | Paginated search & filter (`search`, `status`, `page`, `size`, `sortBy`, `sortDir`) |
-| **Students** | `GET /api/students/{id}` | Get student details with `enrollments` list |
+| **Dashboard** | `GET /api/dashboard/student` | Personal student portal KPIs, own enrollments, available `OPEN` courses, and recent payments (`STUDENT` only) |
+| **Dashboard** | `GET /api/dashboard/stats` | KPI totals, average GPA, revenue/payments, status breakdown, top courses, recent students (`ADMIN` global / `INSTRUCTOR` own courses; `403` for `STUDENT`) |
+| **Students** | `GET /api/students` | Paginated search & filter (`ADMIN` all / `INSTRUCTOR` own enrolled students; `403` for `STUDENT`) |
+| **Students** | `GET /api/students/{id}` | Student details with role-scoped `enrollments` and `payments` (`ADMIN`, `INSTRUCTOR`) |
 | **Students** | `POST /api/students` | Create student (`ADMIN`, `INSTRUCTOR`) |
-| **Students** | `PUT /api/students/{id}` | Update student (`ADMIN`, `INSTRUCTOR`) |
+| **Students** | `PUT /api/students/{id}` | Update student (`ADMIN`, `INSTRUCTOR` for own enrolled students) |
 | **Students** | `DELETE /api/students/{id}` | Delete student (`ADMIN`) |
-| **Courses** | `GET /api/courses` | Paginated search & filter (`search`, `status`, `department`, `page`, `size`) |
-| **Courses** | `GET /api/courses/{id}` | Get course details with enrolled student roster |
-| **Courses** | `POST /api/courses` | Create course (`ADMIN`) |
+| **Courses** | `GET /api/courses` | Paginated search & filter (`search`, `status`, `department`, `mineOnly`, `page`, `size`) with course fees & current-user flags |
+| **Courses** | `GET /api/courses/{id}` | Course details with role-scoped roster (`ADMIN` full, `INSTRUCTOR` own courses only, `STUDENT` own enrollment only) |
+| **Courses** | `POST /api/courses` | Create course with `fee` & optional `instructorUserId` (`ADMIN`) |
 | **Courses** | `PUT /api/courses/{id}` | Update course (`ADMIN`) |
 | **Courses** | `DELETE /api/courses/{id}` | Delete course (`ADMIN`) |
-| **Enrollments** | `GET /api/enrollments` | List enrollments (optional `studentId`, `courseId` filters) |
-| **Enrollments** | `POST /api/enrollments` | Enroll student in `OPEN` course (`409` duplicate, `400` full/closed) |
-| **Enrollments** | `PUT /api/enrollments/{id}` | Update grade / status (`ADMIN`, `INSTRUCTOR`) |
-| **Enrollments** | `DELETE /api/enrollments/{id}` | Drop enrollment (`ADMIN`, `INSTRUCTOR`) |
+| **Payments** | `POST /api/payments/pay-and-enroll` | Atomically pay course fee (`CARD`, `BANK_TRANSFER`, `ONLINE_WALLET`) and enroll (`STUDENT` self / `ADMIN` for `studentId`) -> `201 Created` |
+| **Payments** | `GET /api/payments` | List payment receipts with optional `studentId` & `courseId` filters (strictly role-scoped) |
+| **Enrollments** | `GET /api/enrollments` | List enrollments with optional `studentId` & `courseId` filters (strictly role-scoped) |
+| **Enrollments** | `POST /api/enrollments` | Direct enrollment into `OPEN` course (`ADMIN` all / `INSTRUCTOR` own courses; `403` for `STUDENT`, `409` duplicate, `400` full/closed) |
+| **Enrollments** | `PUT /api/enrollments/{id}` | Update grade / status (`ADMIN` all / `INSTRUCTOR` own courses only) |
+| **Enrollments** | `DELETE /api/enrollments/{id}` | Drop enrollment (`ADMIN` all / `INSTRUCTOR` own courses only) |
 | **Users** | `GET /api/users` | List all system users (`ADMIN`) |
+| **Users** | `GET /api/users/instructors` | List `INSTRUCTOR` user accounts for course assignment (`ADMIN`) |
 | **Users** | `PATCH /api/users/{id}/role` | Update user role (`ADMIN`) |
 | **Users** | `PATCH /api/users/{id}/status` | Enable/disable user account (`ADMIN`) |
 
@@ -194,7 +218,7 @@ cd backend
 mvn test
 ```
 
-Tests verify health check, authentication flows, JWT `401` rejections, RBAC `403` enforcement across all three roles, Student/Course/Enrollment CRUD, course capacity limits, duplicate enrollment `409` conflicts, Jakarta validation `400` `fieldErrors`, dashboard aggregations, and Admin user management.
+Tests verify health check, authentication flows, JWT `401` rejections, strict RBAC & data-scoping `403` enforcement across all three roles, Student Paid Self-Enrollment (`POST /api/payments/pay-and-enroll` & `GET /api/payments`), Instructor scoping, Student/Course/Enrollment CRUD, course capacity limits, duplicate enrollment `409` conflicts, Jakarta validation `400` `fieldErrors`, role-specific dashboards, and Admin user/instructor management.
 
 ### API Verification with Postman
 1. Open **Postman** and click **Import**.
@@ -202,10 +226,10 @@ Tests verify health check, authentication flows, JWT `401` rejections, RBAC `403
    - [`postman/Student_Management_System.postman_collection.json`](./postman/Student_Management_System.postman_collection.json)
    - [`postman/Student_Management_System.postman_environment.json`](./postman/Student_Management_System.postman_environment.json)
 3. Select the **`Student Management System - Local`** environment in the top-right environment selector.
-4. Click **Run** on the **`Student Management System API`** collection (or run folder by folder starting with **`02 - Authentication -> Login as Admin`**).
-   - Login requests automatically save `jwt_token`, `instructor_token`, and `student_token`.
-   - Create requests automatically save `student_id`, `course_id`, `enrollment_id`, and `user_id`.
-   - Every request runs `pm.test(...)` assertions, including folder **`08 - Security & Validation Tests`** (`401`, `400` `fieldErrors`, `403`, and `409`).
+4. Click **Run** on the **`Student Management System API`** collection (or run folder by folder starting with **`02 - Authentication`**).
+   - Login requests automatically save `jwt_token`, `instructor_token`, `student_token`, and `instructor_user_id`.
+   - Dashboard & CRUD requests automatically save `pay_course_id`, `payment_id`, `student_id`, `course_id`, `enrollment_id`, and `user_id`.
+   - Includes folder **`06 - Payments & Paid Self-Enrollment`** (Student card checkout + Student/Instructor/Admin scoped payment listings), Instructor-scoped `GET /api/students` & `GET /api/dashboard/stats`, Student `GET /api/dashboard/student`, Admin `GET /api/users/instructors`, and folder **`09 - Security & Validation Tests`** (`401`, `400` `fieldErrors`, `403` for `STUDENT` on `GET /api/students`, `GET /api/dashboard/stats`, `POST /api/enrollments`, and `409` duplicate enrollment).
 
 ---
 
@@ -214,4 +238,4 @@ Tests verify health check, authentication flows, JWT `401` rejections, RBAC `403
 This project is ready for cloud deployment using **Supabase** (PostgreSQL), **Render** (`render.yaml` + `backend/Dockerfile`) or **Railway** (Backend), and **Vercel** (`frontend/` root directory).
 
 - Full step-by-step cloud setup, IPv4 Session Pooler instructions, environment variable tables, verification checklist, and deployed links template: **[docs/DEPLOYMENT.md](./docs/DEPLOYMENT.md)**
-- Complete architecture diagrams, ER diagram, and design notes: **[docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md)**
+- Complete architecture diagrams, 5-table ER diagram, paid self-enrollment & instructor scoping workflows: **[docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md)**
