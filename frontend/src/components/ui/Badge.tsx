@@ -1,7 +1,9 @@
 import React from "react";
 import type {
   CourseStatus,
+  EnrollmentPaymentStatus,
   EnrollmentStatus,
+  PaymentStatus,
   StudentStatus,
   UserRole,
 } from "@/types/api";
@@ -12,7 +14,10 @@ const ROLE_STYLES: Record<UserRole, string> = {
   STUDENT: "bg-emerald-50 text-emerald-700 ring-emerald-200",
 };
 
-const STUDENT_STATUS_STYLES: Record<StudentStatus, { badge: string; dot: string }> = {
+const STUDENT_STATUS_STYLES: Record<
+  StudentStatus,
+  { badge: string; dot: string }
+> = {
   ACTIVE: {
     badge: "bg-emerald-50 text-emerald-700 ring-emerald-200",
     dot: "bg-emerald-500",
@@ -31,7 +36,10 @@ const STUDENT_STATUS_STYLES: Record<StudentStatus, { badge: string; dot: string 
   },
 };
 
-const COURSE_STATUS_STYLES: Record<CourseStatus, { badge: string; dot: string }> = {
+const COURSE_STATUS_STYLES: Record<
+  CourseStatus,
+  { badge: string; dot: string }
+> = {
   OPEN: {
     badge: "bg-emerald-50 text-emerald-700 ring-emerald-200",
     dot: "bg-emerald-500",
@@ -61,6 +69,32 @@ const ENROLLMENT_STATUS_STYLES: Record<
   DROPPED: {
     badge: "bg-rose-50 text-rose-700 ring-rose-200",
     dot: "bg-rose-500",
+  },
+};
+
+const PAYMENT_STATUS_STYLES: Record<
+  PaymentStatus | EnrollmentPaymentStatus,
+  { badge: string; dot: string }
+> = {
+  PAID: {
+    badge: "bg-emerald-50 text-emerald-700 ring-emerald-200",
+    dot: "bg-emerald-500",
+  },
+  WAIVED: {
+    badge: "bg-sky-50 text-sky-700 ring-sky-200",
+    dot: "bg-sky-500",
+  },
+  PENDING: {
+    badge: "bg-amber-50 text-amber-700 ring-amber-200",
+    dot: "bg-amber-500",
+  },
+  FAILED: {
+    badge: "bg-rose-50 text-rose-700 ring-rose-200",
+    dot: "bg-rose-500",
+  },
+  REFUNDED: {
+    badge: "bg-slate-100 text-slate-700 ring-slate-200",
+    dot: "bg-slate-400",
   },
 };
 
@@ -111,6 +145,27 @@ export function EnrollmentStatusBadge({
     >
       <span className={`h-1.5 w-1.5 rounded-full ${style.dot}`} />
       {status}
+    </span>
+  );
+}
+
+export function PaymentStatusBadge({
+  status,
+  reference,
+}: {
+  status: PaymentStatus | EnrollmentPaymentStatus;
+  reference?: string | null;
+}) {
+  const style = PAYMENT_STATUS_STYLES[status] ?? PAYMENT_STATUS_STYLES.PENDING;
+  return (
+    <span
+      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset ${style.badge}`}
+    >
+      <span className={`h-1.5 w-1.5 rounded-full ${style.dot}`} />
+      <span>{status}</span>
+      {reference && (
+        <span className="font-mono text-[11px] opacity-85">· {reference}</span>
+      )}
     </span>
   );
 }

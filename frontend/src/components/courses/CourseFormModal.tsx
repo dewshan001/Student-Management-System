@@ -6,7 +6,12 @@ import api, { extractApiError } from "@/lib/api";
 import { COURSE_STATUSES } from "@/lib/format";
 import { useToast } from "@/context/ToastContext";
 import { Modal } from "@/components/ui/Modal";
-import type { CourseDto, CoursePayload, CourseStatus } from "@/types/api";
+import type {
+  CourseDto,
+  CourseRequest,
+  CourseStatus,
+  UserDto,
+} from "@/types/api";
 
 interface CourseFormModalProps {
   open: boolean;
@@ -22,8 +27,10 @@ interface CourseFormState {
   credits: string;
   department: string;
   instructorName: string;
+  instructorUserId: string;
   semester: string;
   maxCapacity: string;
+  fee: string;
   status: CourseStatus;
 }
 
@@ -34,8 +41,11 @@ const getInitialState = (course: CourseDto | null): CourseFormState => ({
   credits: course ? String(course.credits) : "3",
   department: course?.department ?? "",
   instructorName: course?.instructorName ?? "",
+  instructorUserId:
+    course?.instructorUserId != null ? String(course.instructorUserId) : "",
   semester: course?.semester ?? "Fall 2026",
   maxCapacity: course ? String(course.maxCapacity) : "30",
+  fee: course != null ? Number(course.fee ?? 0).toFixed(2) : "250.00",
   status: course?.status ?? "OPEN",
 });
 
@@ -50,16 +60,41 @@ export function CourseFormModal({
   const [form, setForm] = useState<CourseFormState>(() =>
     getInitialState(course)
   );
+  const [instructors, setInstructors] = useState<UserDto[]>([]);
+  const [loadingInstructors, setLoadingInstructors] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
-    if (open) {
-      setForm(getInitialState(course));
-      setFieldErrors({});
-      setFormError(null);
-    }
+    if (!open) return;
+    setForm(getInitialState(course));
+    setFieldErrors({});
+    setFormError(null);
+
+    let cancelled = false;
+    const loadInstructors = async () => {
+      setLoadingInstructors(true);
+      try {
+        const { data } = await api.get<UserDto[]>("/users/instructors");
+        if (!cancelled) {
+          setInstructors(data);
+        }
+      } catch {
+        if (!cancelled) {
+          setInstructors([]);
+        }
+      } finally {
+        if (!cancelled) {
+          setLoadingInstructors(false);
+        }
+      }
+    };
+    void loadInstructors();
+
+    return () => {
+      cancelled = true;
+    };
   }, [open, course]);
 
   const setField = <K extends keyof CourseFormState>(
@@ -73,6 +108,18 @@ export function CourseFormModal({
       delete next[key];
       return next;
     });
+  };
+
+  const handleInstructorSelect = (selectedId: string) => {
+    setField("instructorUserId", selectedId);
+    if (selectedId) {
+      const matched = instructors.find(
+        (inst) => String(inst.id) === selectedId
+      );
+      if (matched) {
+        setField("instructorName", matched.fullName);
+      }
+    }
   };
 
   const validate = (): Record<string, string> => {
@@ -113,6 +160,16 @@ export function CourseFormModal({
       errors.maxCapacity =
         "Max capacity must be a whole number between 1 and 500.";
     }
+    const trimmedFee = form.fee.trim();
+    const feeNum = Number(trimmedFee);
+    if (
+      trimmedFee === "" ||
+      Number.isNaN(feeNum) ||
+      feeNum < 0 ||
+      !/^\d+(\.\d{1,2})?$/.test(trimmedFee)
+    ) {
+      errors.fee = "Course fee must be 0 or greater (up to 2 decimal places).";
+    }
     return errors;
   };
 
@@ -126,15 +183,19 @@ export function CourseFormModal({
       return;
     }
 
-    const payload: CoursePayload = {
+    const payload: CourseRequest = {
       courseCode: form.courseCode.trim(),
       title: form.title.trim(),
       description: form.description.trim() || null,
       credits: Number(form.credits),
       department: form.department.trim(),
       instructorName: form.instructorName.trim(),
+      instructorUserId: form.instructorUserId
+        ? Number(form.instructorUserId)
+        : null,
       semester: form.semester.trim(),
       maxCapacity: Number(form.maxCapacity),
+      fee: Number(Number(form.fee).toFixed(2)),
       status: form.status,
     };
 
@@ -181,7 +242,7 @@ export function CourseFormModal({
       subtitle={
         isEdit
           ? `Updating ${course?.courseCode}`
-          : "Define course syllabus metadata, instructor, and seat limits."
+          : "Define course syllabus metadata, fee, instructor assignment, and seat limits."
       }
       maxWidthClass="max-w-2xl"
       footer={
@@ -206,7 +267,12 @@ export function CourseFormModal({
         </>
       }
     >
-      <form id="course-form" onSubmit={handleSubmit} className="space-y-4" noValidate>
+      <form
+        id="course-form"
+        onSubmit={handleSubmit}
+        className="space-y-4"
+        noValidate
+      >
         {formError && (
           <div
             role="alert"
@@ -234,7 +300,9 @@ export function CourseFormModal({
               className={inputClass("courseCode")}
             />
             {fieldErrors.courseCode && (
-              <p className="mt-1 text-xs text-rose-600">{fieldErrors.courseCode}</p>
+              <p className="mt-1 text-xs text-rose-600">
+                {fieldErrors.courseCode}
+              </p>
             )}
           </div>
 
@@ -302,29 +370,8 @@ export function CourseFormModal({
               className={inputClass("department")}
             />
             {fieldErrors.department && (
-              <p className="mt-1 text-xs text-rose-600">{fieldErrors.department}</p>
-            )}
-          </div>
-
-          <div>
-            <label
-              htmlFor="instructorName"
-              className="block text-xs font-semibold uppercase tracking-wide text-slate-600"
-            >
-              Instructor <span className="text-rose-500">*</span>
-            </label>
-            <input
-              id="instructorName"
-              type="text"
-              maxLength={120}
-              placeholder="Dr. Nimal Fernando"
-              value={form.instructorName}
-              onChange={(e) => setField("instructorName", e.target.value)}
-              className={inputClass("instructorName")}
-            />
-            {fieldErrors.instructorName && (
               <p className="mt-1 text-xs text-rose-600">
-                {fieldErrors.instructorName}
+                {fieldErrors.department}
               </p>
             )}
           </div>
@@ -346,7 +393,93 @@ export function CourseFormModal({
               className={inputClass("semester")}
             />
             {fieldErrors.semester && (
-              <p className="mt-1 text-xs text-rose-600">{fieldErrors.semester}</p>
+              <p className="mt-1 text-xs text-rose-600">
+                {fieldErrors.semester}
+              </p>
+            )}
+          </div>
+
+          <div>
+            <label
+              htmlFor="assignInstructor"
+              className="block text-xs font-semibold uppercase tracking-wide text-slate-600"
+            >
+              Assign Instructor (Optional)
+            </label>
+            <select
+              id="assignInstructor"
+              value={form.instructorUserId}
+              disabled={loadingInstructors}
+              onChange={(e) => handleInstructorSelect(e.target.value)}
+              className={inputClass("instructorUserId")}
+            >
+              <option value="">
+                {loadingInstructors
+                  ? "Loading instructors…"
+                  : "Unassigned (enter name manually)"}
+              </option>
+              {instructors.map((inst) => (
+                <option key={inst.id} value={String(inst.id)}>
+                  {inst.fullName} ({inst.email})
+                </option>
+              ))}
+            </select>
+            <p className="mt-1 text-[11px] text-slate-400">
+              Links course to an instructor portal account &amp; auto-fills name.
+            </p>
+          </div>
+
+          <div>
+            <label
+              htmlFor="instructorName"
+              className="block text-xs font-semibold uppercase tracking-wide text-slate-600"
+            >
+              Instructor Name <span className="text-rose-500">*</span>
+            </label>
+            <input
+              id="instructorName"
+              type="text"
+              maxLength={120}
+              placeholder="Dr. Nimal Fernando"
+              value={form.instructorName}
+              onChange={(e) => setField("instructorName", e.target.value)}
+              className={inputClass("instructorName")}
+            />
+            {fieldErrors.instructorName && (
+              <p className="mt-1 text-xs text-rose-600">
+                {fieldErrors.instructorName}
+              </p>
+            )}
+          </div>
+
+          <div>
+            <label
+              htmlFor="courseFee"
+              className="block text-xs font-semibold uppercase tracking-wide text-slate-600"
+            >
+              Course Fee (USD) <span className="text-rose-500">*</span>
+            </label>
+            <div className="relative mt-1">
+              <span className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-sm font-semibold text-slate-400">
+                $
+              </span>
+              <input
+                id="courseFee"
+                type="number"
+                min={0}
+                step="0.01"
+                placeholder="250.00"
+                value={form.fee}
+                onChange={(e) => setField("fee", e.target.value)}
+                className={`block w-full rounded-xl border bg-white py-2 pl-8 pr-3.5 text-sm text-slate-900 placeholder:text-slate-400 transition-colors focus:outline-none focus:ring-2 ${
+                  fieldErrors.fee
+                    ? "border-rose-300 focus:border-rose-400 focus:ring-rose-200"
+                    : "border-slate-200 focus:border-indigo-500 focus:ring-indigo-100"
+                }`}
+              />
+            </div>
+            {fieldErrors.fee && (
+              <p className="mt-1 text-xs text-rose-600">{fieldErrors.fee}</p>
             )}
           </div>
 
@@ -368,7 +501,9 @@ export function CourseFormModal({
                 className={inputClass("credits")}
               />
               {fieldErrors.credits && (
-                <p className="mt-1 text-xs text-rose-600">{fieldErrors.credits}</p>
+                <p className="mt-1 text-xs text-rose-600">
+                  {fieldErrors.credits}
+                </p>
               )}
             </div>
 

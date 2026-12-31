@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   BookOpen,
+  CreditCard,
   GraduationCap,
   LayoutDashboard,
   LogOut,
@@ -22,32 +23,38 @@ interface NavItem {
   label: string;
   href: string;
   icon: React.ComponentType<{ className?: string }>;
-  roles?: UserRole[];
 }
 
-const NAV_ITEMS: NavItem[] = [
-  {
-    label: "Dashboard",
-    href: "/dashboard",
-    icon: LayoutDashboard,
-  },
-  {
-    label: "Students",
-    href: "/students",
-    icon: Users,
-  },
-  {
-    label: "Courses",
-    href: "/courses",
-    icon: BookOpen,
-  },
-  {
-    label: "Users & Roles",
-    href: "/users",
-    icon: ShieldCheck,
-    roles: ["ADMIN"],
-  },
-];
+function getNavItemsForRole(role?: UserRole): NavItem[] {
+  if (role === "STUDENT") {
+    return [
+      { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
+      { label: "Courses", href: "/courses", icon: BookOpen },
+      { label: "Payments", href: "/payments", icon: CreditCard },
+    ];
+  }
+
+  if (role === "INSTRUCTOR") {
+    return [
+      { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
+      { label: "My Students", href: "/students", icon: Users },
+      { label: "Courses", href: "/courses", icon: BookOpen },
+      { label: "Payments", href: "/payments", icon: CreditCard },
+    ];
+  }
+
+  if (role === "ADMIN") {
+    return [
+      { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
+      { label: "Students", href: "/students", icon: Users },
+      { label: "Courses", href: "/courses", icon: BookOpen },
+      { label: "Payments", href: "/payments", icon: CreditCard },
+      { label: "Users", href: "/users", icon: ShieldCheck },
+    ];
+  }
+
+  return [{ label: "Dashboard", href: "/dashboard", icon: LayoutDashboard }];
+}
 
 interface AppShellProps {
   children: React.ReactNode;
@@ -79,16 +86,14 @@ export function AppShell({
     return () => window.removeEventListener("keydown", handleKey);
   }, [mobileOpen]);
 
-  const visibleNavItems = NAV_ITEMS.filter(
-    (item) => !item.roles || (user && item.roles.includes(user.role))
-  );
+  const visibleNavItems = getNavItemsForRole(user?.role);
 
   const roleSummary =
     user?.role === "ADMIN"
-      ? "Full system administration, course setup, and RBAC control."
+      ? "Full system administration, course setup, revenue, and RBAC control."
       : user?.role === "INSTRUCTOR"
-        ? "Manage students, enrollments, and academic grading."
-        : "Read-only academic portal for students, courses, and stats.";
+        ? "Manage your assigned courses, enrolled students, and academic grades."
+        : "Track enrolled courses, pay course fees, and view payment receipts.";
 
   const sidebarContent = (
     <div className="flex h-full flex-col bg-white">

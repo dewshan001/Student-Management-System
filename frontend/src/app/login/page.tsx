@@ -32,7 +32,7 @@ const DEMO_ACCOUNTS = [
     label: "Instructor",
     email: "instructor@sms.edu",
     password: "Instructor@123",
-    badge: "Students & Grades",
+    badge: "My Courses & Grades",
     style:
       "border-amber-200 bg-amber-50/70 text-amber-800 hover:bg-amber-100/80",
   },
@@ -40,7 +40,7 @@ const DEMO_ACCOUNTS = [
     label: "Student",
     email: "student@sms.edu",
     password: "Student@123",
-    badge: "Read-Only",
+    badge: "Pay & Enroll",
     style:
       "border-emerald-200 bg-emerald-50/70 text-emerald-800 hover:bg-emerald-100/80",
   },

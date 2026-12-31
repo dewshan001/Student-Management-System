@@ -1,13 +1,15 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import {
+  ArrowLeft,
   BookOpen,
   Eye,
-  Info,
   Pencil,
   Plus,
   Search,
+  ShieldAlert,
   Trash2,
   Users,
 } from "lucide-react";
@@ -29,12 +31,44 @@ import type { PageResponse, StudentDto, StudentStatus } from "@/types/api";
 
 type StatusFilter = "ALL" | StudentStatus;
 
-function StudentsContent() {
+function StudentAccessRestricted() {
+  return (
+    <AppShell title="Access Restricted">
+      <div className="flex min-h-[60vh] items-center justify-center py-8">
+        <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-card">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-rose-50 text-rose-600 ring-1 ring-rose-100">
+            <ShieldAlert className="h-7 w-7" />
+          </div>
+          <h2 className="mt-4 font-display text-xl font-bold text-slate-900">
+            Access Restricted
+          </h2>
+          <p className="mt-2 text-sm leading-relaxed text-slate-600">
+            The student directory is restricted to Instructors and
+            Administrators. You can view your own academic profile, enrolled
+            courses, and payment receipts from your dashboard.
+          </p>
+          <div className="mt-6">
+            <Link
+              href="/dashboard"
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-indigo-700"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              Back to Dashboard
+            </Link>
+          </div>
+        </div>
+      </div>
+    </AppShell>
+  );
+}
+
+function StudentsDirectoryContent() {
   const { hasRole } = useAuth();
   const toast = useToast();
 
-  const canCreateOrEdit = hasRole("ADMIN", "INSTRUCTOR");
-  const canDelete = hasRole("ADMIN");
+  const isAdmin = hasRole("ADMIN");
+  const isInstructor = hasRole("INSTRUCTOR");
+  const canEdit = hasRole("ADMIN", "INSTRUCTOR");
 
   const [searchInput, setSearchInput] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
@@ -134,10 +168,14 @@ function StudentsContent() {
 
   return (
     <AppShell
-      title="Students"
-      subtitle="Search student profiles, review academic standing, and manage course enrollments."
+      title={isInstructor ? "My Students" : "Students"}
+      subtitle={
+        isInstructor
+          ? "Showing students who have enrolled in your courses."
+          : "Search student profiles, review academic standing, and manage course enrollments."
+      }
       headerAction={
-        canCreateOrEdit ? (
+        isAdmin ? (
           <button
             type="button"
             onClick={handleOpenCreate}
@@ -149,19 +187,6 @@ function StudentsContent() {
         ) : undefined
       }
     >
-      {/* Read-only notice for STUDENT role */}
-      {!canCreateOrEdit && (
-        <div className="mb-5 flex items-center gap-2.5 rounded-xl border border-indigo-100 bg-indigo-50/70 px-4 py-3 text-xs text-indigo-800">
-          <Info className="h-4 w-4 shrink-0 text-indigo-600" />
-          <span>
-            You are viewing the student directory in{" "}
-            <strong className="font-semibold">read-only Student mode</strong>.
-            Instructors and Administrators can create, edit, or manage
-            enrollments.
-          </span>
-        </div>
-      )}
-
       {/* Filters Toolbar */}
       <div className="mb-5 flex flex-col gap-3 rounded-2xl border border-slate-200/90 bg-white p-4 shadow-card sm:flex-row sm:items-center sm:justify-between">
         <div className="relative flex-1">
@@ -217,7 +242,9 @@ function StudentsContent() {
           description={
             debouncedSearch || statusFilter !== "ALL"
               ? "Try adjusting your search query or status filter."
-              : "Get started by adding your first student record."
+              : isInstructor
+                ? "No students are currently enrolled in your assigned courses."
+                : "Get started by adding your first student record."
           }
           action={
             debouncedSearch || statusFilter !== "ALL" ? (
@@ -232,7 +259,7 @@ function StudentsContent() {
               >
                 Clear Filters
               </button>
-            ) : canCreateOrEdit ? (
+            ) : isAdmin ? (
               <button
                 type="button"
                 onClick={handleOpenCreate}
@@ -270,7 +297,7 @@ function StudentsContent() {
                       <button
                         type="button"
                         onClick={() => setDetailStudentId(student.id)}
-                        className="text-left group"
+                        className="group text-left"
                       >
                         <p className="font-semibold text-slate-900 transition-colors group-hover:text-indigo-600">
                           {student.firstName} {student.lastName}
@@ -305,13 +332,18 @@ function StudentsContent() {
                         <button
                           type="button"
                           onClick={() => setDetailStudentId(student.id)}
-                          title="View profile & enrollments"
+                          title={
+                            isInstructor
+                              ? "View enrollments & grades"
+                              : "View profile, enrollments & payments"
+                          }
                           aria-label={`View ${student.firstName} ${student.lastName}`}
-                          className="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-600 transition-colors hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-700"
+                          className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50/70 px-2.5 py-1.5 text-xs font-semibold text-indigo-700 transition-colors hover:bg-indigo-100"
                         >
-                          <Eye className="h-4 w-4" />
+                          <Eye className="h-3.5 w-3.5" />
+                          {isInstructor ? "Grades" : "View"}
                         </button>
-                        {canCreateOrEdit && (
+                        {canEdit && (
                           <button
                             type="button"
                             onClick={() => handleOpenEdit(student)}
@@ -322,7 +354,7 @@ function StudentsContent() {
                             <Pencil className="h-4 w-4" />
                           </button>
                         )}
-                        {canDelete && (
+                        {isAdmin && (
                           <button
                             type="button"
                             onClick={() => setDeletingStudent(student)}
@@ -373,9 +405,11 @@ function StudentsContent() {
                     className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700"
                   >
                     <Eye className="h-3.5 w-3.5" />
-                    Details &amp; Enrollments
+                    {isInstructor
+                      ? "Enrollments & Grades"
+                      : "Details & Payments"}
                   </button>
-                  {canCreateOrEdit && (
+                  {canEdit && (
                     <button
                       type="button"
                       onClick={() => handleOpenEdit(student)}
@@ -385,7 +419,7 @@ function StudentsContent() {
                       Edit
                     </button>
                   )}
-                  {canDelete && (
+                  {isAdmin && (
                     <button
                       type="button"
                       onClick={() => setDeletingStudent(student)}
@@ -422,7 +456,7 @@ function StudentsContent() {
         onSaved={fetchStudents}
       />
 
-      {/* Detail & Enrollments Modal */}
+      {/* Detail, Enrollments & Payments Modal */}
       <StudentDetailModal
         studentId={detailStudentId}
         onClose={() => setDetailStudentId(null)}
@@ -447,10 +481,18 @@ function StudentsContent() {
   );
 }
 
+function RoleAwareStudentsPage() {
+  const { user } = useAuth();
+  if (user?.role === "STUDENT") {
+    return <StudentAccessRestricted />;
+  }
+  return <StudentsDirectoryContent />;
+}
+
 export default function StudentsPage() {
   return (
     <ProtectedRoute>
-      <StudentsContent />
+      <RoleAwareStudentsPage />
     </ProtectedRoute>
   );
 }
