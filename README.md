@@ -13,6 +13,25 @@ A full-stack **Student Management System** built for the **Gamage Recruiters (PV
 
 ---
 
+## Mock Login Credentials (Demo Accounts)
+
+Use any of the seeded mock accounts below to sign in at `/login` (or click the one-click **Demo Credentials** buttons on the Login page):
+
+| Role | Name | Email | Password | Access Summary |
+|---|---|---|---|---|
+| **Admin** | System Administrator | `admin@sms.edu` | `Admin@123` | Full access to all students, courses, fees, payments, revenue, and user roles |
+| **Instructor** | Dr. Nimal Fernando | `instructor@sms.edu` | `Instructor@123` | Sees only assigned courses (`CS101`, `SE301`), enrolled students, and grades |
+| **Student** | Amal Silva (`STU-2026-001`) | `student@sms.edu` | `Student@123` | Personal Student Dashboard, enrolled courses, payment receipts, and **Pay & Enroll** |
+
+**Mock Payment Card (for testing Student Pay & Enroll):**
+- **Card Number:** `4242 4242 4242 4242` *(any 16-digit number works — only the last 4 digits are stored)*
+- **Expiry:** Any future date (e.g., `12/28`) &nbsp;|&nbsp; **CVC:** Any 3 digits (e.g., `123`)
+- **Other Supported Methods:** `ONLINE_WALLET` and `BANK_TRANSFER`
+
+*(You can also register brand-new accounts at `/register`; new `STUDENT` accounts automatically receive a linked `Student` profile.)*
+
+---
+
 ## Key Features (Mapped to 5-Day Onboarding Deliverables)
 
 | Day | Milestone | Implemented Deliverables |
@@ -49,7 +68,8 @@ Student_Enroll_System/
 ├── docs/
 │   ├── API_CONTRACT.md   # Shared DTOs, endpoints, status codes, and RBAC/scoping contract
 │   ├── ARCHITECTURE.md   # System architecture, JWT & payment sequences, ER diagram & design decisions
-│   └── DEPLOYMENT.md     # Production deployment guide (Supabase + Render/Railway + Vercel)
+│   ├── DEPLOYMENT.md     # Production deployment guide (Supabase + Render/Railway + Vercel)
+│   └── project-file-guide.html # Beginner-friendly interactive HTML guide explaining every file in the repo
 ├── postman/              # Postman v2.1.0 collection & environment with automated assertions
 ├── render.yaml           # Render Infrastructure-as-Code Blueprint for Docker deployment
 └── README.md             # Project overview & quick start
@@ -138,15 +158,9 @@ mvn spring-boot:run "-Dspring-boot.run.profiles=dev"
 
 ---
 
-## Default Seeded Demo Accounts
+## Seeded Sample Dataset
 
-When `APP_SEED_ENABLED=true` and the `users` table is empty, the backend automatically seeds three demo accounts alongside **8 realistic students**, **6 courses with fees (`$200–$400`)**, **12 paid payments**, and **12 paid enrollments**:
-
-| Role | Email | Password | Seeded Scope & Capabilities |
-|---|---|---|---|
-| **Admin** | `admin@sms.edu` | `Admin@123` | Global dashboard & revenue KPIs; full CRUD on Students, Courses (fees & instructor assignment), Enrollments, Payments, and User/Role management |
-| **Instructor** | `instructor@sms.edu` | `Instructor@123` | **Dr. Nimal Fernando** — linked to `CS101` & `SE301`; sees only own courses, enrolled students, payments, and scoped dashboard stats; manages enrollments/grades only for own courses |
-| **Student** | `student@sms.edu` | `Student@123` | **Amal Silva** — linked to `STU-2026-001`, enrolled & paid in `CS101` and `SE301`, with `CS204`, `DS210`, and `AI405` open to **Pay & Self-Enroll** via personal Student Dashboard |
+When `APP_SEED_ENABLED=true` and the database is empty, the backend automatically seeds the **3 mock login accounts** listed in [Mock Login Credentials (Demo Accounts)](#mock-login-credentials-demo-accounts) alongside **8 realistic students**, **6 courses with fees (`$200–$400`)**, **12 paid payments**, and **12 paid enrollments** (with `CS204`, `DS210`, and `AI405` open for `student@sms.edu` to test **Pay & Self-Enroll**).
 
 ---
 
