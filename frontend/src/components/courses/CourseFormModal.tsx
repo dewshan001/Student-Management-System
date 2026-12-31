@@ -1,0 +1,411 @@
+"use client";
+
+import React, { useEffect, useState } from "react";
+import { Loader2 } from "lucide-react";
+import api, { extractApiError } from "@/lib/api";
+import { COURSE_STATUSES } from "@/lib/format";
+import { useToast } from "@/context/ToastContext";
+import { Modal } from "@/components/ui/Modal";
+import type { CourseDto, CoursePayload, CourseStatus } from "@/types/api";
+
+interface CourseFormModalProps {
+  open: boolean;
+  course: CourseDto | null;
+  onClose: () => void;
+  onSaved: () => void;
+}
+
+interface CourseFormState {
+  courseCode: string;
+  title: string;
+  description: string;
+  credits: string;
+  department: string;
+  instructorName: string;
+  semester: string;
+  maxCapacity: string;
+  status: CourseStatus;
+}
+
+const getInitialState = (course: CourseDto | null): CourseFormState => ({
+  courseCode: course?.courseCode ?? "",
+  title: course?.title ?? "",
+  description: course?.description ?? "",
+  credits: course ? String(course.credits) : "3",
+  department: course?.department ?? "",
+  instructorName: course?.instructorName ?? "",
+  semester: course?.semester ?? "Fall 2026",
+  maxCapacity: course ? String(course.maxCapacity) : "30",
+  status: course?.status ?? "OPEN",
+});
+
+export function CourseFormModal({
+  open,
+  course,
+  onClose,
+  onSaved,
+}: CourseFormModalProps) {
+  const toast = useToast();
+  const isEdit = Boolean(course);
+  const [form, setForm] = useState<CourseFormState>(() =>
+    getInitialState(course)
+  );
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [formError, setFormError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (open) {
+      setForm(getInitialState(course));
+      setFieldErrors({});
+      setFormError(null);
+    }
+  }, [open, course]);
+
+  const setField = <K extends keyof CourseFormState>(
+    key: K,
+    value: CourseFormState[K]
+  ) => {
+    setForm((prev) => ({ ...prev, [key]: value }));
+    setFieldErrors((prev) => {
+      if (!prev[key]) return prev;
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
+  };
+
+  const validate = (): Record<string, string> => {
+    const errors: Record<string, string> = {};
+    if (!form.courseCode.trim()) {
+      errors.courseCode = "Course code is required (e.g. CS201).";
+    }
+    if (!form.title.trim()) {
+      errors.title = "Course title is required.";
+    }
+    if (!form.department.trim()) {
+      errors.department = "Department is required.";
+    }
+    if (!form.instructorName.trim()) {
+      errors.instructorName = "Instructor name is required.";
+    }
+    if (!form.semester.trim()) {
+      errors.semester = "Semester is required (e.g. Fall 2026).";
+    }
+    const creditsNum = Number(form.credits);
+    if (!Number.isInteger(creditsNum) || creditsNum < 1 || creditsNum > 12) {
+      errors.credits = "Credits must be a whole number between 1 and 12.";
+    }
+    const capacityNum = Number(form.maxCapacity);
+    if (
+      !Number.isInteger(capacityNum) ||
+      capacityNum < 1 ||
+      capacityNum > 500
+    ) {
+      errors.maxCapacity =
+        "Max capacity must be a whole number between 1 and 500.";
+    }
+    return errors;
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setFormError(null);
+
+    const clientErrors = validate();
+    if (Object.keys(clientErrors).length > 0) {
+      setFieldErrors(clientErrors);
+      return;
+    }
+
+    const payload: CoursePayload = {
+      courseCode: form.courseCode.trim(),
+      title: form.title.trim(),
+      description: form.description.trim() || null,
+      credits: Number(form.credits),
+      department: form.department.trim(),
+      instructorName: form.instructorName.trim(),
+      semester: form.semester.trim(),
+      maxCapacity: Number(form.maxCapacity),
+      status: form.status,
+    };
+
+    setSubmitting(true);
+    try {
+      if (isEdit && course) {
+        await api.put<CourseDto>(`/courses/${course.id}`, payload);
+        toast.success(
+          "Course updated",
+          `${payload.courseCode} — ${payload.title} has been updated.`
+        );
+      } else {
+        await api.post<CourseDto>("/courses", payload);
+        toast.success(
+          "Course created",
+          `${payload.courseCode} — ${payload.title} is now in the catalog.`
+        );
+      }
+      onSaved();
+      onClose();
+    } catch (err) {
+      const extracted = extractApiError(err);
+      setFormError(extracted.message);
+      if (Object.keys(extracted.fieldErrors).length > 0) {
+        setFieldErrors(extracted.fieldErrors);
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const inputClass = (field: string) =>
+    `mt-1 block w-full rounded-xl border bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 transition-colors focus:outline-none focus:ring-2 ${
+      fieldErrors[field]
+        ? "border-rose-300 focus:border-rose-400 focus:ring-rose-200"
+        : "border-slate-200 focus:border-indigo-500 focus:ring-indigo-100"
+    }`;
+
+  return (
+    <Modal
+      open={open}
+      onClose={submitting ? () => undefined : onClose}
+      title={isEdit ? "Edit Course" : "Create New Course"}
+      subtitle={
+        isEdit
+          ? `Updating ${course?.courseCode}`
+          : "Define course syllabus metadata, instructor, and seat limits."
+      }
+      maxWidthClass="max-w-2xl"
+      footer={
+        <>
+          <button
+            type="button"
+            disabled={submitting}
+            onClick={onClose}
+            className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-50"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            form="course-form"
+            disabled={submitting}
+            className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
+            {isEdit ? "Save Changes" : "Create Course"}
+          </button>
+        </>
+      }
+    >
+      <form id="course-form" onSubmit={handleSubmit} className="space-y-4" noValidate>
+        {formError && (
+          <div
+            role="alert"
+            className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-700"
+          >
+            {formError}
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div>
+            <label
+              htmlFor="courseCode"
+              className="block text-xs font-semibold uppercase tracking-wide text-slate-600"
+            >
+              Course Code <span className="text-rose-500">*</span>
+            </label>
+            <input
+              id="courseCode"
+              type="text"
+              placeholder="CS201"
+              value={form.courseCode}
+              onChange={(e) => setField("courseCode", e.target.value)}
+              className={inputClass("courseCode")}
+            />
+            {fieldErrors.courseCode && (
+              <p className="mt-1 text-xs text-rose-600">{fieldErrors.courseCode}</p>
+            )}
+          </div>
+
+          <div>
+            <label
+              htmlFor="courseStatus"
+              className="block text-xs font-semibold uppercase tracking-wide text-slate-600"
+            >
+              Status
+            </label>
+            <select
+              id="courseStatus"
+              value={form.status}
+              onChange={(e) =>
+                setField("status", e.target.value as CourseStatus)
+              }
+              className={inputClass("status")}
+            >
+              {COURSE_STATUSES.map((st) => (
+                <option key={st} value={st}>
+                  {st}
+                </option>
+              ))}
+            </select>
+            {fieldErrors.status && (
+              <p className="mt-1 text-xs text-rose-600">{fieldErrors.status}</p>
+            )}
+          </div>
+
+          <div className="sm:col-span-2">
+            <label
+              htmlFor="courseTitle"
+              className="block text-xs font-semibold uppercase tracking-wide text-slate-600"
+            >
+              Course Title <span className="text-rose-500">*</span>
+            </label>
+            <input
+              id="courseTitle"
+              type="text"
+              placeholder="Data Structures and Algorithms"
+              value={form.title}
+              onChange={(e) => setField("title", e.target.value)}
+              className={inputClass("title")}
+            />
+            {fieldErrors.title && (
+              <p className="mt-1 text-xs text-rose-600">{fieldErrors.title}</p>
+            )}
+          </div>
+
+          <div>
+            <label
+              htmlFor="department"
+              className="block text-xs font-semibold uppercase tracking-wide text-slate-600"
+            >
+              Department <span className="text-rose-500">*</span>
+            </label>
+            <input
+              id="department"
+              type="text"
+              placeholder="Computer Science"
+              value={form.department}
+              onChange={(e) => setField("department", e.target.value)}
+              className={inputClass("department")}
+            />
+            {fieldErrors.department && (
+              <p className="mt-1 text-xs text-rose-600">{fieldErrors.department}</p>
+            )}
+          </div>
+
+          <div>
+            <label
+              htmlFor="instructorName"
+              className="block text-xs font-semibold uppercase tracking-wide text-slate-600"
+            >
+              Instructor <span className="text-rose-500">*</span>
+            </label>
+            <input
+              id="instructorName"
+              type="text"
+              placeholder="Dr. Nimal Fernando"
+              value={form.instructorName}
+              onChange={(e) => setField("instructorName", e.target.value)}
+              className={inputClass("instructorName")}
+            />
+            {fieldErrors.instructorName && (
+              <p className="mt-1 text-xs text-rose-600">
+                {fieldErrors.instructorName}
+              </p>
+            )}
+          </div>
+
+          <div>
+            <label
+              htmlFor="semester"
+              className="block text-xs font-semibold uppercase tracking-wide text-slate-600"
+            >
+              Semester <span className="text-rose-500">*</span>
+            </label>
+            <input
+              id="semester"
+              type="text"
+              placeholder="Fall 2026"
+              value={form.semester}
+              onChange={(e) => setField("semester", e.target.value)}
+              className={inputClass("semester")}
+            />
+            {fieldErrors.semester && (
+              <p className="mt-1 text-xs text-rose-600">{fieldErrors.semester}</p>
+            )}
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label
+                htmlFor="credits"
+                className="block text-xs font-semibold uppercase tracking-wide text-slate-600"
+              >
+                Credits <span className="text-rose-500">*</span>
+              </label>
+              <input
+                id="credits"
+                type="number"
+                min={1}
+                max={12}
+                value={form.credits}
+                onChange={(e) => setField("credits", e.target.value)}
+                className={inputClass("credits")}
+              />
+              {fieldErrors.credits && (
+                <p className="mt-1 text-xs text-rose-600">{fieldErrors.credits}</p>
+              )}
+            </div>
+
+            <div>
+              <label
+                htmlFor="maxCapacity"
+                className="block text-xs font-semibold uppercase tracking-wide text-slate-600"
+              >
+                Capacity <span className="text-rose-500">*</span>
+              </label>
+              <input
+                id="maxCapacity"
+                type="number"
+                min={1}
+                max={500}
+                value={form.maxCapacity}
+                onChange={(e) => setField("maxCapacity", e.target.value)}
+                className={inputClass("maxCapacity")}
+              />
+              {fieldErrors.maxCapacity && (
+                <p className="mt-1 text-xs text-rose-600">
+                  {fieldErrors.maxCapacity}
+                </p>
+              )}
+            </div>
+          </div>
+
+          <div className="sm:col-span-2">
+            <label
+              htmlFor="description"
+              className="block text-xs font-semibold uppercase tracking-wide text-slate-600"
+            >
+              Description
+            </label>
+            <textarea
+              id="description"
+              rows={3}
+              placeholder="Brief overview of course learning outcomes and prerequisites…"
+              value={form.description}
+              onChange={(e) => setField("description", e.target.value)}
+              className={inputClass("description")}
+            />
+            {fieldErrors.description && (
+              <p className="mt-1 text-xs text-rose-600">
+                {fieldErrors.description}
+              </p>
+            )}
+          </div>
+        </div>
+      </form>
+    </Modal>
+  );
+}
