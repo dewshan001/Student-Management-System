@@ -49,6 +49,7 @@ class DashboardAndUserAdminIntegrationTest {
     private UserRepository userRepository;
 
     private String adminToken;
+    private long adminUserId;
 
     @BeforeEach
     void setUp() throws Exception {
@@ -63,7 +64,9 @@ class DashboardAndUserAdminIntegrationTest {
                         .content(objectMapper.writeValueAsString(adminReq)))
                 .andExpect(status().isCreated())
                 .andReturn();
-        adminToken = objectMapper.readTree(res.getResponse().getContentAsString()).get("token").asText();
+        JsonNode adminJson = objectMapper.readTree(res.getResponse().getContentAsString());
+        adminToken = adminJson.get("token").asText();
+        adminUserId = adminJson.get("user").get("id").asLong();
     }
 
     @Test
@@ -158,6 +161,22 @@ class DashboardAndUserAdminIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(loginReq)))
                 .andExpect(status().isUnauthorized());
+
+        // Self-demotion guard: admin cannot demote themselves -> 400
+        mockMvc.perform(patch("/api/users/" + adminUserId + "/role")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"role\":\"STUDENT\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400));
+
+        // Self-deactivation guard: admin cannot deactivate themselves -> 400
+        mockMvc.perform(patch("/api/users/" + adminUserId + "/status")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"active\":false}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400));
     }
 
     private long createStudent(String code, String first, String last, String email, String status, String gpa) throws Exception {

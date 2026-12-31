@@ -3,7 +3,9 @@ package com.gamage.sms.service;
 import com.gamage.sms.dto.UpdateUserRoleRequest;
 import com.gamage.sms.dto.UpdateUserStatusRequest;
 import com.gamage.sms.dto.UserDto;
+import com.gamage.sms.entity.Role;
 import com.gamage.sms.entity.User;
+import com.gamage.sms.exception.BadRequestException;
 import com.gamage.sms.exception.ResourceNotFoundException;
 import com.gamage.sms.repository.UserRepository;
 import org.springframework.stereotype.Service;
@@ -29,18 +31,29 @@ public class UserService {
     }
 
     @Transactional
-    public UserDto updateRole(Long id, UpdateUserRoleRequest request) {
+    public UserDto updateRole(Long id, UpdateUserRoleRequest request, String currentUserEmail) {
         User user = userRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + id));
+        if (currentUserEmail != null
+                && user.getEmail().equalsIgnoreCase(currentUserEmail)
+                && request.role() != Role.ADMIN) {
+            throw new BadRequestException("You cannot demote your own administrator role");
+        }
         user.setRole(request.role());
-        return UserDto.from(userRepository.save(user));
+        return UserDto.from(userRepository.saveAndFlush(user));
     }
 
     @Transactional
-    public UserDto updateStatus(Long id, UpdateUserStatusRequest request) {
+    public UserDto updateStatus(Long id, UpdateUserStatusRequest request, String currentUserEmail) {
         User user = userRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + id));
-        user.setActive(Boolean.TRUE.equals(request.active()));
-        return UserDto.from(userRepository.save(user));
+        boolean targetActive = Boolean.TRUE.equals(request.active());
+        if (currentUserEmail != null
+                && user.getEmail().equalsIgnoreCase(currentUserEmail)
+                && !targetActive) {
+            throw new BadRequestException("You cannot deactivate your own account");
+        }
+        user.setActive(targetActive);
+        return UserDto.from(userRepository.saveAndFlush(user));
     }
 }

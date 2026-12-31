@@ -15,7 +15,11 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Component
 public class DataSeeder implements CommandLineRunner {
@@ -128,25 +132,41 @@ public class DataSeeder implements CommandLineRunner {
     }
 
     private void seedEnrollments(List<Student> students, List<Course> courses) {
-        if (enrollmentRepository.count() > 0 || students.size() < 8 || courses.size() < 6) {
+        if (enrollmentRepository.count() > 0 || students.isEmpty() || courses.isEmpty()) {
             return;
         }
-        List<Enrollment> enrollments = List.of(
-                new Enrollment(students.get(0), courses.get(0), "A", EnrollmentStatus.ENROLLED),
-                new Enrollment(students.get(0), courses.get(2), "A-", EnrollmentStatus.ENROLLED),
-                new Enrollment(students.get(1), courses.get(0), "A", EnrollmentStatus.ENROLLED),
-                new Enrollment(students.get(1), courses.get(1), "A", EnrollmentStatus.ENROLLED),
-                new Enrollment(students.get(1), courses.get(4), "IP", EnrollmentStatus.ENROLLED),
-                new Enrollment(students.get(2), courses.get(1), "B+", EnrollmentStatus.ENROLLED),
-                new Enrollment(students.get(2), courses.get(3), "B", EnrollmentStatus.ENROLLED),
-                new Enrollment(students.get(3), courses.get(2), "A", EnrollmentStatus.ENROLLED),
-                new Enrollment(students.get(3), courses.get(3), "A-", EnrollmentStatus.ENROLLED),
-                new Enrollment(students.get(4), courses.get(5), "A-", EnrollmentStatus.COMPLETED),
-                new Enrollment(students.get(5), courses.get(0), "B+", EnrollmentStatus.ENROLLED),
-                new Enrollment(students.get(7), courses.get(4), "IP", EnrollmentStatus.ENROLLED)
+        Map<String, Student> studentByCode = students.stream()
+                .collect(Collectors.toMap(Student::getStudentCode, Function.identity(), (a, b) -> a));
+        Map<String, Course> courseByCode = courses.stream()
+                .collect(Collectors.toMap(Course::getCourseCode, Function.identity(), (a, b) -> a));
+
+        List<Object[]> specs = List.of(
+                new Object[]{"STU-2026-001", "CS101", "A", EnrollmentStatus.ENROLLED},
+                new Object[]{"STU-2026-001", "SE301", "A-", EnrollmentStatus.ENROLLED},
+                new Object[]{"STU-2026-002", "CS101", "A", EnrollmentStatus.ENROLLED},
+                new Object[]{"STU-2026-002", "CS204", "A", EnrollmentStatus.ENROLLED},
+                new Object[]{"STU-2026-002", "AI405", "IP", EnrollmentStatus.ENROLLED},
+                new Object[]{"STU-2026-003", "CS204", "B+", EnrollmentStatus.ENROLLED},
+                new Object[]{"STU-2026-003", "DS210", "B", EnrollmentStatus.ENROLLED},
+                new Object[]{"STU-2026-004", "SE301", "A", EnrollmentStatus.ENROLLED},
+                new Object[]{"STU-2026-004", "DS210", "A-", EnrollmentStatus.ENROLLED},
+                new Object[]{"STU-2026-005", "BM102", "A-", EnrollmentStatus.COMPLETED},
+                new Object[]{"STU-2026-006", "CS101", "B+", EnrollmentStatus.ENROLLED},
+                new Object[]{"STU-2026-008", "AI405", "IP", EnrollmentStatus.ENROLLED}
         );
-        enrollmentRepository.saveAll(enrollments);
-        log.info("Seeded {} sample enrollments", enrollments.size());
+
+        List<Enrollment> enrollments = new ArrayList<>();
+        for (Object[] spec : specs) {
+            Student student = studentByCode.get((String) spec[0]);
+            Course course = courseByCode.get((String) spec[1]);
+            if (student != null && course != null) {
+                enrollments.add(new Enrollment(student, course, (String) spec[2], (EnrollmentStatus) spec[3]));
+            }
+        }
+        if (!enrollments.isEmpty()) {
+            enrollmentRepository.saveAll(enrollments);
+            log.info("Seeded {} sample enrollments", enrollments.size());
+        }
     }
 
     private Student buildStudent(

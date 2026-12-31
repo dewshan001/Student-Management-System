@@ -6,6 +6,8 @@ import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Service;
@@ -19,6 +21,8 @@ import java.util.Date;
 @Service
 public class JwtService {
 
+    private static final Logger log = LoggerFactory.getLogger(JwtService.class);
+
     private final SecretKey signingKey;
     private final long expirationMs;
 
@@ -26,7 +30,13 @@ public class JwtService {
             @Value("${app.jwt.secret}") String secret,
             @Value("${app.jwt.expiration-ms:86400000}") long expirationMs
     ) {
-        this.signingKey = buildSigningKey(secret);
+        if (secret == null || secret.isBlank()) {
+            throw new IllegalStateException("JWT secret (app.jwt.secret / JWT_SECRET) must not be blank");
+        }
+        if (expirationMs <= 0) {
+            throw new IllegalStateException("JWT expiration (app.jwt.expiration-ms) must be positive");
+        }
+        this.signingKey = buildSigningKey(secret.trim());
         this.expirationMs = expirationMs;
     }
 
@@ -93,6 +103,7 @@ public class JwtService {
         if (raw.length >= 32) {
             return raw;
         }
+        log.warn("JWT secret is shorter than 32 bytes (256 bits); deriving a 256-bit key via SHA-256. Configure a >=32-character JWT_SECRET in production.");
         try {
             return MessageDigest.getInstance("SHA-256").digest(raw);
         } catch (NoSuchAlgorithmException e) {

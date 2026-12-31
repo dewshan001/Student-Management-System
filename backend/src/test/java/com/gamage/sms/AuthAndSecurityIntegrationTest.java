@@ -9,6 +9,7 @@ import com.gamage.sms.repository.CourseRepository;
 import com.gamage.sms.repository.EnrollmentRepository;
 import com.gamage.sms.repository.StudentRepository;
 import com.gamage.sms.repository.UserRepository;
+import com.gamage.sms.security.JwtService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -21,6 +22,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.hamcrest.Matchers.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -243,6 +245,59 @@ class AuthAndSecurityIntegrationTest {
         mockMvc.perform(delete("/api/students/" + studentId)
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
                 .andExpect(status().isNoContent());
+    }
+
+    @Test
+    @DisplayName("Malformed JSON, invalid enums, wrong HTTP methods, CORS PATCH preflight, and JwtService validation behave cleanly")
+    void errorHandlingCorsAndJwtValidation() throws Exception {
+        String adminToken = registerAndGetToken("Admin User", "admin-err@sms.edu", Role.ADMIN);
+
+        // Malformed JSON -> 400
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{invalid-json"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400));
+
+        // Invalid enum in JSON body -> 400 with allowed values
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "fullName": "Bad Role",
+                                  "email": "badrole@sms.edu",
+                                  "password": "Password123!",
+                                  "role": "SUPERADMIN"
+                                }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.message", containsString("ADMIN")));
+
+        // Invalid enum in query param -> 400
+        mockMvc.perform(get("/api/students?status=NOT_A_STATUS")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400));
+
+        // Unsupported HTTP method -> 405
+        mockMvc.perform(post("/api/health")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
+                .andExpect(status().isMethodNotAllowed())
+                .andExpect(jsonPath("$.status").value(405));
+
+        // CORS preflight allows PATCH method
+        mockMvc.perform(options("/api/users/1/role")
+                        .header(HttpHeaders.ORIGIN, "http://localhost:3000")
+                        .header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, "PATCH"))
+                .andExpect(status().isOk())
+                .andExpect(header().string(HttpHeaders.ACCESS_CONTROL_ALLOW_METHODS, containsString("PATCH")));
+
+        // JwtService fails fast on blank secret or non-positive expiration
+        assertThatThrownBy(() -> new JwtService("   ", 3600000))
+                .isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> new JwtService("ValidSecretKeyThatIsAtLeastThirtyTwoCharsLong!", 0))
+                .isInstanceOf(IllegalStateException.class);
     }
 
     private String registerAndGetToken(String name, String email, Role role) throws Exception {

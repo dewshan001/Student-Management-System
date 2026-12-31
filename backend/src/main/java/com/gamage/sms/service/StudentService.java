@@ -26,6 +26,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
@@ -84,7 +85,7 @@ public class StudentService {
     @Transactional
     public StudentDto create(StudentRequest request) {
         String code = request.studentCode().trim();
-        String email = request.email().trim().toLowerCase();
+        String email = request.email().trim().toLowerCase(Locale.ROOT);
 
         if (studentRepository.existsByStudentCodeIgnoreCase(code)) {
             throw new ConflictException("Student with code '" + code + "' already exists");
@@ -105,7 +106,7 @@ public class StudentService {
                 .orElseThrow(() -> new ResourceNotFoundException("Student not found with id: " + id));
 
         String code = request.studentCode().trim();
-        String email = request.email().trim().toLowerCase();
+        String email = request.email().trim().toLowerCase(Locale.ROOT);
 
         if (studentRepository.existsByStudentCodeIgnoreCaseAndIdNot(code, id)) {
             throw new ConflictException("Student with code '" + code + "' already exists");
@@ -115,7 +116,7 @@ public class StudentService {
         }
 
         applyRequest(student, request, code, email);
-        Student saved = studentRepository.save(student);
+        Student saved = studentRepository.saveAndFlush(student);
         long enrolledCount = enrollmentRepository.countByStudentIdAndStatusNot(id, EnrollmentStatus.DROPPED);
         return StudentDto.from(saved, enrolledCount);
     }
@@ -151,7 +152,7 @@ public class StudentService {
                 predicates.add(cb.equal(root.get("status"), status));
             }
             if (search != null && !search.isBlank()) {
-                String pattern = "%" + search.trim().toLowerCase() + "%";
+                String pattern = "%" + search.trim().toLowerCase(Locale.ROOT) + "%";
                 predicates.add(cb.or(
                         cb.like(cb.lower(root.get("studentCode")), pattern),
                         cb.like(cb.lower(root.get("firstName")), pattern),
@@ -170,7 +171,7 @@ public class StudentService {
         }
         List<Long> ids = students.stream().map(Student::getId).toList();
         for (Object[] row : enrollmentRepository.countActiveByStudentIds(ids, EnrollmentStatus.DROPPED)) {
-            counts.put((Long) row[0], (Long) row[1]);
+            counts.put(((Number) row[0]).longValue(), ((Number) row[1]).longValue());
         }
         return counts;
     }

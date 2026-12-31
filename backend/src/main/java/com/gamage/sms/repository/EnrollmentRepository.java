@@ -8,6 +8,7 @@ import org.springframework.data.repository.query.Param;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 
 public interface EnrollmentRepository extends JpaRepository<Enrollment, Long> {
 
@@ -16,6 +17,9 @@ public interface EnrollmentRepository extends JpaRepository<Enrollment, Long> {
     long countByStudentIdAndStatusNot(Long studentId, EnrollmentStatus status);
 
     long countByCourseIdAndStatusNot(Long courseId, EnrollmentStatus status);
+
+    @Query("SELECT e FROM Enrollment e JOIN FETCH e.student JOIN FETCH e.course WHERE e.id = :id")
+    Optional<Enrollment> findByIdWithDetails(@Param("id") Long id);
 
     @Query("SELECT e FROM Enrollment e JOIN FETCH e.student JOIN FETCH e.course ORDER BY e.enrolledAt DESC, e.id DESC")
     List<Enrollment> findAllWithDetails();

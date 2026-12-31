@@ -25,6 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
@@ -83,7 +84,7 @@ public class CourseService {
 
     @Transactional
     public CourseDto create(CourseRequest request) {
-        String code = request.courseCode().trim().toUpperCase();
+        String code = request.courseCode().trim().toUpperCase(Locale.ROOT);
         if (courseRepository.existsByCourseCodeIgnoreCase(code)) {
             throw new ConflictException("Course with code '" + code + "' already exists");
         }
@@ -99,13 +100,13 @@ public class CourseService {
         Course course = courseRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Course not found with id: " + id));
 
-        String code = request.courseCode().trim().toUpperCase();
+        String code = request.courseCode().trim().toUpperCase(Locale.ROOT);
         if (courseRepository.existsByCourseCodeIgnoreCaseAndIdNot(code, id)) {
             throw new ConflictException("Course with code '" + code + "' already exists");
         }
 
         applyRequest(course, request, code);
-        Course saved = courseRepository.save(course);
+        Course saved = courseRepository.saveAndFlush(course);
         long enrolledCount = enrollmentRepository.countByCourseIdAndStatusNot(id, EnrollmentStatus.DROPPED);
         return CourseDto.from(saved, enrolledCount);
     }
@@ -138,10 +139,10 @@ public class CourseService {
                 predicates.add(cb.equal(root.get("status"), status));
             }
             if (department != null && !department.isBlank()) {
-                predicates.add(cb.equal(cb.lower(root.get("department")), department.trim().toLowerCase()));
+                predicates.add(cb.equal(cb.lower(root.get("department")), department.trim().toLowerCase(Locale.ROOT)));
             }
             if (search != null && !search.isBlank()) {
-                String pattern = "%" + search.trim().toLowerCase() + "%";
+                String pattern = "%" + search.trim().toLowerCase(Locale.ROOT) + "%";
                 predicates.add(cb.or(
                         cb.like(cb.lower(root.get("courseCode")), pattern),
                         cb.like(cb.lower(root.get("title")), pattern),
@@ -161,7 +162,7 @@ public class CourseService {
         }
         List<Long> ids = courses.stream().map(Course::getId).toList();
         for (Object[] row : enrollmentRepository.countActiveByCourseIds(ids, EnrollmentStatus.DROPPED)) {
-            counts.put((Long) row[0], (Long) row[1]);
+            counts.put(((Number) row[0]).longValue(), ((Number) row[1]).longValue());
         }
         return counts;
     }

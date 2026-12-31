@@ -101,4 +101,15 @@ class DataSeederAndOpenApiIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.info.title").value("Student Management System API"));
     }
+
+    @Test
+    @DisplayName("SQL seed BCrypt hashes match documented demo passwords")
+    void sqlSeedBcryptHashesMatchDemoPasswords() {
+        assertThat(passwordEncoder.matches("Admin@123",
+                "$2a$10$pzSXL2kVBJq9u.JSCnzWN.vqoX2OiZEI8yAjG6e4XnHZLeUM8vAcq")).isTrue();
+        assertThat(passwordEncoder.matches("Instructor@123",
+                "$2a$10$uRzlRTXlis.GtJP9WnvzVevbAesN1i04c7cR5ad8yUsvRU0Qe65mi")).isTrue();
+        assertThat(passwordEncoder.matches("Student@123",
+                "$2a$10$IaT.IpO3XNO/EUBgtnZ5/.EQ73tP85pebjEnO1qML4.lyNYDTyATe")).isTrue();
+    }
 }

@@ -9,6 +9,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -35,17 +36,19 @@ public class UserController {
     @Operation(summary = "Update a user's RBAC role (Admin only)")
     public ResponseEntity<UserDto> updateRole(
             @PathVariable Long id,
-            @Valid @RequestBody UpdateUserRoleRequest request
+            @Valid @RequestBody UpdateUserRoleRequest request,
+            Authentication authentication
     ) {
-        return ResponseEntity.ok(userService.updateRole(id, request));
+        return ResponseEntity.ok(userService.updateRole(id, request, authentication != null ? authentication.getName() : null));
     }
 
     @PatchMapping("/{id}/status")
     @Operation(summary = "Activate or deactivate a user account (Admin only)")
     public ResponseEntity<UserDto> updateStatus(
             @PathVariable Long id,
-            @Valid @RequestBody UpdateUserStatusRequest request
+            @Valid @RequestBody UpdateUserStatusRequest request,
+            Authentication authentication
     ) {
-        return ResponseEntity.ok(userService.updateStatus(id, request));
+        return ResponseEntity.ok(userService.updateStatus(id, request, authentication != null ? authentication.getName() : null));
     }
 }

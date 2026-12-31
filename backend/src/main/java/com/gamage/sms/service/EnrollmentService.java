@@ -86,7 +86,7 @@ public class EnrollmentService {
 
     @Transactional
     public EnrollmentDto update(Long id, EnrollmentUpdateRequest request) {
-        Enrollment enrollment = enrollmentRepository.findById(id)
+        Enrollment enrollment = enrollmentRepository.findByIdWithDetails(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Enrollment not found with id: " + id));
 
         if (request.status() != null) {
@@ -104,7 +104,7 @@ public class EnrollmentService {
             enrollment.setGrade(trimToNull(request.grade()));
         }
 
-        Enrollment saved = enrollmentRepository.save(enrollment);
+        Enrollment saved = enrollmentRepository.saveAndFlush(enrollment);
         return EnrollmentDto.from(saved);
     }
 

@@ -40,7 +40,6 @@ public class DashboardService {
     @Transactional(readOnly = true)
     public DashboardStatsDto getStats() {
         long totalStudents = studentRepository.count();
-        long activeStudents = studentRepository.countByStatus(StudentStatus.ACTIVE);
         long totalCourses = courseRepository.count();
         long openCourses = courseRepository.countByStatus(CourseStatus.OPEN);
         long totalEnrollments = enrollmentRepository.count();
@@ -54,10 +53,11 @@ public class DashboardService {
         for (StudentStatus status : StudentStatus.values()) {
             studentsByStatus.put(status.name(), studentRepository.countByStatus(status));
         }
+        long activeStudents = studentsByStatus.getOrDefault(StudentStatus.ACTIVE.name(), 0L);
 
         Map<Long, Long> courseCounts = new HashMap<>();
         for (Object[] row : enrollmentRepository.countActiveGroupedByCourse(EnrollmentStatus.DROPPED)) {
-            courseCounts.put((Long) row[0], (Long) row[1]);
+            courseCounts.put(((Number) row[0]).longValue(), ((Number) row[1]).longValue());
         }
 
         List<Course> allCourses = courseRepository.findAll();
@@ -80,7 +80,7 @@ public class DashboardService {
         if (!recent.isEmpty()) {
             List<Long> recentIds = recent.stream().map(Student::getId).toList();
             for (Object[] row : enrollmentRepository.countActiveByStudentIds(recentIds, EnrollmentStatus.DROPPED)) {
-                recentStudentCounts.put((Long) row[0], (Long) row[1]);
+                recentStudentCounts.put(((Number) row[0]).longValue(), ((Number) row[1]).longValue());
             }
         }
 
