@@ -41,7 +41,7 @@ public class StudentController {
 
     @GetMapping("/{id}")
     @PreAuthorize("hasAnyRole('ADMIN', 'INSTRUCTOR')")
-    @Operation(summary = "Get a student by ID including enrollments and payments (role-scoped)")
+    @Operation(summary = "Get a student by ID including enrollments (role-scoped)")
     public ResponseEntity<StudentDetailDto> getStudent(@PathVariable Long id) {
         return ResponseEntity.ok(studentService.findById(id));
     }

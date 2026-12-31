@@ -35,35 +35,14 @@ public class Enrollment {
     @Column(name = "status", nullable = false, length = 20)
     private EnrollmentStatus status = EnrollmentStatus.ENROLLED;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "payment_id")
-    private Payment payment;
-
-    @Enumerated(EnumType.STRING)
-    @Column(name = "payment_status", nullable = false, length = 20, columnDefinition = "varchar(20) default 'PAID'")
-    private EnrollmentPaymentStatus paymentStatus = EnrollmentPaymentStatus.PAID;
-
     public Enrollment() {
     }
 
     public Enrollment(Student student, Course course, String grade, EnrollmentStatus status) {
-        this(student, course, grade, status, null, EnrollmentPaymentStatus.PAID);
-    }
-
-    public Enrollment(
-            Student student,
-            Course course,
-            String grade,
-            EnrollmentStatus status,
-            Payment payment,
-            EnrollmentPaymentStatus paymentStatus
-    ) {
         this.student = student;
         this.course = course;
         this.grade = grade;
         this.status = status != null ? status : EnrollmentStatus.ENROLLED;
-        this.payment = payment;
-        this.paymentStatus = paymentStatus != null ? paymentStatus : EnrollmentPaymentStatus.PAID;
     }
 
     @PrePersist
@@ -73,9 +52,6 @@ public class Enrollment {
         }
         if (this.status == null) {
             this.status = EnrollmentStatus.ENROLLED;
-        }
-        if (this.paymentStatus == null) {
-            this.paymentStatus = EnrollmentPaymentStatus.PAID;
         }
     }
 
@@ -125,21 +101,5 @@ public class Enrollment {
 
     public void setStatus(EnrollmentStatus status) {
         this.status = status;
-    }
-
-    public Payment getPayment() {
-        return payment;
-    }
-
-    public void setPayment(Payment payment) {
-        this.payment = payment;
-    }
-
-    public EnrollmentPaymentStatus getPaymentStatus() {
-        return paymentStatus;
-    }
-
-    public void setPaymentStatus(EnrollmentPaymentStatus paymentStatus) {
-        this.paymentStatus = paymentStatus;
     }
 }

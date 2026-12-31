@@ -31,7 +31,7 @@ public class DashboardController {
 
     @GetMapping("/student")
     @PreAuthorize("hasRole('STUDENT')")
-    @Operation(summary = "Retrieve the authenticated student's personal dashboard, enrollments, available courses, and payments")
+    @Operation(summary = "Retrieve the authenticated student's personal dashboard, enrollments, and available courses")
     public ResponseEntity<StudentDashboardDto> getStudentDashboard() {
         return ResponseEntity.ok(dashboardService.getStudentDashboard());
     }

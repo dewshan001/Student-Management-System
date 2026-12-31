@@ -22,15 +22,13 @@ public record StudentDetailDto(
         BigDecimal gpa,
         long enrolledCoursesCount,
         List<EnrollmentDto> enrollments,
-        List<PaymentDto> payments,
         Instant createdAt,
         Instant updatedAt
 ) {
     public static StudentDetailDto from(
             Student student,
             long enrolledCoursesCount,
-            List<EnrollmentDto> enrollments,
-            List<PaymentDto> payments
+            List<EnrollmentDto> enrollments
     ) {
         return new StudentDetailDto(
                 student.getId(),
@@ -46,7 +44,6 @@ public record StudentDetailDto(
                 student.getGpa(),
                 enrolledCoursesCount,
                 enrollments,
-                payments,
                 student.getCreatedAt(),
                 student.getUpdatedAt()
         );

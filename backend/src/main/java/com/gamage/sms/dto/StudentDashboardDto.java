@@ -12,11 +12,8 @@ public record StudentDashboardDto(
         long enrolledCoursesCount,
         long completedCoursesCount,
         long totalCredits,
-        BigDecimal totalPaid,
-        long paymentsCount,
         List<EnrollmentDto> enrollments,
-        List<CourseDto> availableCourses,
-        List<PaymentDto> recentPayments
+        List<CourseDto> availableCourses
 ) {
     public record StudentSummaryDto(
             Long id,

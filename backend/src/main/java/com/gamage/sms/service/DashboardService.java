@@ -3,21 +3,17 @@ package com.gamage.sms.service;
 import com.gamage.sms.dto.CourseDto;
 import com.gamage.sms.dto.DashboardStatsDto;
 import com.gamage.sms.dto.EnrollmentDto;
-import com.gamage.sms.dto.PaymentDto;
 import com.gamage.sms.dto.StudentDashboardDto;
 import com.gamage.sms.entity.Course;
 import com.gamage.sms.entity.CourseStatus;
 import com.gamage.sms.entity.Enrollment;
 import com.gamage.sms.entity.EnrollmentStatus;
-import com.gamage.sms.entity.Payment;
-import com.gamage.sms.entity.PaymentStatus;
 import com.gamage.sms.entity.Role;
 import com.gamage.sms.entity.Student;
 import com.gamage.sms.entity.StudentStatus;
 import com.gamage.sms.entity.User;
 import com.gamage.sms.repository.CourseRepository;
 import com.gamage.sms.repository.EnrollmentRepository;
-import com.gamage.sms.repository.PaymentRepository;
 import com.gamage.sms.repository.StudentRepository;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.security.access.AccessDeniedException;
@@ -41,20 +37,17 @@ public class DashboardService {
     private final StudentRepository studentRepository;
     private final CourseRepository courseRepository;
     private final EnrollmentRepository enrollmentRepository;
-    private final PaymentRepository paymentRepository;
     private final CurrentUserService currentUserService;
 
     public DashboardService(
             StudentRepository studentRepository,
             CourseRepository courseRepository,
             EnrollmentRepository enrollmentRepository,
-            PaymentRepository paymentRepository,
             CurrentUserService currentUserService
     ) {
         this.studentRepository = studentRepository;
         this.courseRepository = courseRepository;
         this.enrollmentRepository = enrollmentRepository;
-        this.paymentRepository = paymentRepository;
         this.currentUserService = currentUserService;
     }
 
@@ -79,7 +72,6 @@ public class DashboardService {
 
         Student student = currentUserService.resolveOrCreateStudentForUser(currentUser);
         List<Enrollment> enrollments = enrollmentRepository.findByStudentIdWithDetails(student.getId());
-        List<Payment> payments = paymentRepository.findByStudentIdWithDetails(student.getId());
 
         long enrolledCoursesCount = 0L;
         long completedCoursesCount = 0L;
@@ -94,16 +86,6 @@ public class DashboardService {
                 totalCredits += e.getCourse().getCredits();
             }
         }
-
-        BigDecimal totalPaid = BigDecimal.ZERO;
-        long paymentsCount = 0L;
-        for (Payment p : payments) {
-            if (p.getStatus() == PaymentStatus.PAID) {
-                totalPaid = totalPaid.add(p.getAmount());
-                paymentsCount++;
-            }
-        }
-        totalPaid = totalPaid.setScale(2, RoundingMode.HALF_UP);
 
         Set<Long> enrolledCourseIds = enrollments.stream()
                 .map(e -> e.getCourse().getId())
@@ -126,20 +108,13 @@ public class DashboardService {
                 .map(EnrollmentDto::from)
                 .toList();
 
-        List<PaymentDto> paymentDtos = payments.stream()
-                .map(PaymentDto::from)
-                .toList();
-
         return new StudentDashboardDto(
                 StudentDashboardDto.StudentSummaryDto.from(student),
                 enrolledCoursesCount,
                 completedCoursesCount,
                 totalCredits,
-                totalPaid,
-                paymentsCount,
                 enrollmentDtos,
-                availableCourses,
-                paymentDtos
+                availableCourses
         );
     }
 
@@ -170,15 +145,6 @@ public class DashboardService {
         double averageGpa = totalGpaCount == 0L
                 ? 0.0
                 : totalGpaSum.divide(BigDecimal.valueOf(totalGpaCount), 2, RoundingMode.HALF_UP).doubleValue();
-
-        BigDecimal totalRevenue = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
-        long totalPayments = 0L;
-        List<Object[]> paymentSummary = paymentRepository.summarizeByStatus(PaymentStatus.PAID);
-        if (!paymentSummary.isEmpty()) {
-            Object[] row = paymentSummary.get(0);
-            totalRevenue = scaleMoney(toBigDecimal(row[0]));
-            totalPayments = ((Number) row[1]).longValue();
-        }
 
         List<Object[]> courseRows = courseRepository.summarizeCourseEnrollments(EnrollmentStatus.DROPPED);
         long totalCourses = courseRows.size();
@@ -227,8 +193,6 @@ public class DashboardService {
                 openCourses,
                 totalEnrollments,
                 averageGpa,
-                totalRevenue,
-                totalPayments,
                 studentsByStatus,
                 topCourses,
                 recentStudents
@@ -254,8 +218,6 @@ public class DashboardService {
                     0L,
                     0L,
                     0.0,
-                    BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP),
-                    0L,
                     studentsByStatus,
                     List.of(),
                     List.of()
@@ -297,15 +259,6 @@ public class DashboardService {
 
         long openCourses = myCourses.stream().filter(c -> c.getStatus() == CourseStatus.OPEN).count();
 
-        BigDecimal totalRevenue = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
-        long totalPayments = 0L;
-        List<Object[]> paymentSummary = paymentRepository.summarizeByStatusAndCourseIdIn(PaymentStatus.PAID, courseIds);
-        if (!paymentSummary.isEmpty()) {
-            Object[] row = paymentSummary.get(0);
-            totalRevenue = scaleMoney(toBigDecimal(row[0]));
-            totalPayments = ((Number) row[1]).longValue();
-        }
-
         List<DashboardStatsDto.TopCourseDto> topCourses = myCourses.stream()
                 .map(c -> new DashboardStatsDto.TopCourseDto(
                         c.getId(),
@@ -343,8 +296,6 @@ public class DashboardService {
                 openCourses,
                 myEnrollments.size(),
                 averageGpa,
-                totalRevenue,
-                totalPayments,
                 studentsByStatus,
                 topCourses,
                 recentStudents
@@ -362,12 +313,5 @@ public class DashboardService {
             return BigDecimal.valueOf(num.doubleValue());
         }
         return new BigDecimal(value.toString());
-    }
-
-    private BigDecimal scaleMoney(BigDecimal value) {
-        if (value == null) {
-            return BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
-        }
-        return value.setScale(2, RoundingMode.HALF_UP);
     }
 }

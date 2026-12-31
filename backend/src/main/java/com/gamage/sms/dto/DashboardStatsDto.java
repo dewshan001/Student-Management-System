@@ -15,8 +15,6 @@ public record DashboardStatsDto(
         long openCourses,
         long totalEnrollments,
         double averageGpa,
-        BigDecimal totalRevenue,
-        long totalPayments,
         Map<String, Long> studentsByStatus,
         List<TopCourseDto> topCourses,
         List<RecentStudentDto> recentStudents

@@ -2,13 +2,11 @@ package com.gamage.sms.service;
 
 import com.gamage.sms.dto.EnrollmentDto;
 import com.gamage.sms.dto.PageResponse;
-import com.gamage.sms.dto.PaymentDto;
 import com.gamage.sms.dto.StudentDetailDto;
 import com.gamage.sms.dto.StudentDto;
 import com.gamage.sms.dto.StudentRequest;
 import com.gamage.sms.entity.Enrollment;
 import com.gamage.sms.entity.EnrollmentStatus;
-import com.gamage.sms.entity.Payment;
 import com.gamage.sms.entity.Role;
 import com.gamage.sms.entity.Student;
 import com.gamage.sms.entity.StudentStatus;
@@ -16,7 +14,6 @@ import com.gamage.sms.entity.User;
 import com.gamage.sms.exception.ConflictException;
 import com.gamage.sms.exception.ResourceNotFoundException;
 import com.gamage.sms.repository.EnrollmentRepository;
-import com.gamage.sms.repository.PaymentRepository;
 import com.gamage.sms.repository.StudentRepository;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
@@ -49,18 +46,15 @@ public class StudentService {
 
     private final StudentRepository studentRepository;
     private final EnrollmentRepository enrollmentRepository;
-    private final PaymentRepository paymentRepository;
     private final CurrentUserService currentUserService;
 
     public StudentService(
             StudentRepository studentRepository,
             EnrollmentRepository enrollmentRepository,
-            PaymentRepository paymentRepository,
             CurrentUserService currentUserService
     ) {
         this.studentRepository = studentRepository;
         this.enrollmentRepository = enrollmentRepository;
-        this.paymentRepository = paymentRepository;
         this.currentUserService = currentUserService;
     }
 
@@ -111,7 +105,6 @@ public class StudentService {
                 .orElseThrow(() -> new ResourceNotFoundException("Student not found with id: " + id));
 
         List<Enrollment> enrollments;
-        List<Payment> payments;
         if (currentUser.getRole() == Role.INSTRUCTOR) {
             List<Long> instructorCourseIds = currentUserService.getInstructorCourseIds(currentUser);
             if (instructorCourseIds.isEmpty()) {
@@ -121,10 +114,8 @@ public class StudentService {
             if (enrollments.isEmpty()) {
                 throw new AccessDeniedException("You can only view students enrolled in your courses");
             }
-            payments = paymentRepository.findByStudentIdAndCourseIdInWithDetails(id, instructorCourseIds);
         } else {
             enrollments = enrollmentRepository.findByStudentIdWithDetails(id);
-            payments = paymentRepository.findByStudentIdWithDetails(id);
         }
 
         long activeCount = enrollments.stream()
@@ -133,10 +124,7 @@ public class StudentService {
         List<EnrollmentDto> enrollmentDtos = enrollments.stream()
                 .map(EnrollmentDto::from)
                 .toList();
-        List<PaymentDto> paymentDtos = payments.stream()
-                .map(PaymentDto::from)
-                .toList();
-        return StudentDetailDto.from(student, activeCount, enrollmentDtos, paymentDtos);
+        return StudentDetailDto.from(student, activeCount, enrollmentDtos);
     }
 
     @Transactional
@@ -185,8 +173,6 @@ public class StudentService {
                 .orElseThrow(() -> new ResourceNotFoundException("Student not found with id: " + id));
         enrollmentRepository.deleteByStudentId(id);
         enrollmentRepository.flush();
-        paymentRepository.deleteByStudentId(id);
-        paymentRepository.flush();
         studentRepository.delete(student);
     }
 

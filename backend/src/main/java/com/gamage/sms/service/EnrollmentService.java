@@ -6,7 +6,6 @@ import com.gamage.sms.dto.EnrollmentUpdateRequest;
 import com.gamage.sms.entity.Course;
 import com.gamage.sms.entity.CourseStatus;
 import com.gamage.sms.entity.Enrollment;
-import com.gamage.sms.entity.EnrollmentPaymentStatus;
 import com.gamage.sms.entity.EnrollmentStatus;
 import com.gamage.sms.entity.Role;
 import com.gamage.sms.entity.Student;
@@ -91,10 +90,45 @@ public class EnrollmentService {
     }
 
     @Transactional
+    public EnrollmentDto selfEnroll(Long courseId) {
+        User currentUser = currentUserService.getCurrentUser();
+        if (currentUser.getRole() != Role.STUDENT) {
+            throw new AccessDeniedException("Only students can self-enroll in courses");
+        }
+
+        Student student = currentUserService.resolveOrCreateStudentForUser(currentUser);
+        Course course = courseRepository.findByIdWithInstructor(courseId)
+                .orElseThrow(() -> new ResourceNotFoundException("Course not found with id: " + courseId));
+
+        List<Object[]> occupancyRows = enrollmentRepository.checkEnrollmentAndCourseOccupancy(
+                student.getId(), course.getId(), EnrollmentStatus.DROPPED
+        );
+        Object[] occupancy = occupancyRows.get(0);
+        boolean alreadyEnrolled = ((Number) occupancy[0]).longValue() > 0L;
+        long currentEnrolled = ((Number) occupancy[1]).longValue();
+
+        if (alreadyEnrolled) {
+            throw new ConflictException("Student '" + student.getStudentCode() + "' is already enrolled in course '" + course.getCourseCode() + "'");
+        }
+
+        if (course.getStatus() != CourseStatus.OPEN) {
+            throw new BadRequestException("Course '" + course.getCourseCode() + "' is not open for enrollment (status: " + course.getStatus() + ")");
+        }
+
+        if (currentEnrolled >= course.getMaxCapacity()) {
+            throw new BadRequestException("Course '" + course.getCourseCode() + "' has reached its maximum capacity of " + course.getMaxCapacity());
+        }
+
+        Enrollment enrollment = new Enrollment(student, course, null, EnrollmentStatus.ENROLLED);
+        Enrollment saved = enrollmentRepository.saveAndFlush(enrollment);
+        return EnrollmentDto.from(saved);
+    }
+
+    @Transactional
     public EnrollmentDto create(EnrollmentCreateRequest request) {
         User currentUser = currentUserService.getCurrentUser();
         if (currentUser.getRole() == Role.STUDENT) {
-            throw new AccessDeniedException("Students must enroll by paying through /api/payments/pay-and-enroll");
+            throw new AccessDeniedException("Students must self-enroll via /api/enrollments/self-enroll");
         }
 
         Student student = studentRepository.findById(request.studentId())
@@ -126,14 +160,7 @@ public class EnrollmentService {
             throw new BadRequestException("Course '" + course.getCourseCode() + "' has reached its maximum capacity of " + course.getMaxCapacity());
         }
 
-        Enrollment enrollment = new Enrollment(
-                student,
-                course,
-                trimToNull(request.grade()),
-                targetStatus,
-                null,
-                EnrollmentPaymentStatus.WAIVED
-        );
+        Enrollment enrollment = new Enrollment(student, course, trimToNull(request.grade()), targetStatus);
         Enrollment saved = enrollmentRepository.saveAndFlush(enrollment);
         return EnrollmentDto.from(saved);
     }

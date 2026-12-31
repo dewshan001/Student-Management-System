@@ -1,7 +1,6 @@
 package com.gamage.sms.entity;
 
 import jakarta.persistence.*;
-import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -9,8 +8,6 @@ import java.util.List;
 @Entity
 @Table(name = "courses")
 public class Course {
-
-    public static final BigDecimal DEFAULT_FEE = new BigDecimal("250.00");
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -44,9 +41,6 @@ public class Course {
     @Column(name = "max_capacity", nullable = false)
     private Integer maxCapacity;
 
-    @Column(name = "fee", nullable = false, precision = 10, scale = 2, columnDefinition = "numeric(10,2) default 250.00")
-    private BigDecimal fee = DEFAULT_FEE;
-
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 20)
     private CourseStatus status = CourseStatus.OPEN;
@@ -73,17 +67,11 @@ public class Course {
         if (this.status == null) {
             this.status = CourseStatus.OPEN;
         }
-        if (this.fee == null) {
-            this.fee = DEFAULT_FEE;
-        }
     }
 
     @PreUpdate
     protected void onUpdate() {
         this.updatedAt = Instant.now();
-        if (this.fee == null) {
-            this.fee = DEFAULT_FEE;
-        }
     }
 
     public Long getId() {
@@ -164,14 +152,6 @@ public class Course {
 
     public void setMaxCapacity(Integer maxCapacity) {
         this.maxCapacity = maxCapacity;
-    }
-
-    public BigDecimal getFee() {
-        return fee;
-    }
-
-    public void setFee(BigDecimal fee) {
-        this.fee = fee;
     }
 
     public CourseStatus getStatus() {

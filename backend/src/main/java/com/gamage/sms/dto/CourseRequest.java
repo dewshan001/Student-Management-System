@@ -3,8 +3,6 @@ package com.gamage.sms.dto;
 import com.gamage.sms.entity.CourseStatus;
 import jakarta.validation.constraints.*;
 
-import java.math.BigDecimal;
-
 public record CourseRequest(
         @NotBlank(message = "Course code is required")
         @Size(max = 30, message = "Course code must not exceed 30 characters")
@@ -39,10 +37,6 @@ public record CourseRequest(
         @Min(value = 1, message = "Max capacity must be at least 1")
         @Max(value = 500, message = "Max capacity must not exceed 500")
         Integer maxCapacity,
-
-        @DecimalMin(value = "0.00", message = "Course fee must be non-negative")
-        @Digits(integer = 8, fraction = 2, message = "Course fee must be a valid monetary amount")
-        BigDecimal fee,
 
         CourseStatus status
 ) {

@@ -79,12 +79,9 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.PUT, "/api/courses/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.DELETE, "/api/courses/**").hasRole("ADMIN")
 
-                        // Payments RBAC
-                        .requestMatchers(HttpMethod.POST, "/api/payments/pay-and-enroll").hasAnyRole("STUDENT", "ADMIN")
-                        .requestMatchers(HttpMethod.GET, "/api/payments", "/api/payments/**").authenticated()
-
                         // Enrollments RBAC
                         .requestMatchers(HttpMethod.GET, "/api/enrollments", "/api/enrollments/**").authenticated()
+                        .requestMatchers(HttpMethod.POST, "/api/enrollments/self-enroll").hasRole("STUDENT")
                         .requestMatchers(HttpMethod.POST, "/api/enrollments").hasAnyRole("ADMIN", "INSTRUCTOR")
                         .requestMatchers(HttpMethod.PUT, "/api/enrollments/**").hasAnyRole("ADMIN", "INSTRUCTOR")
                         .requestMatchers(HttpMethod.DELETE, "/api/enrollments/**").hasAnyRole("ADMIN", "INSTRUCTOR")

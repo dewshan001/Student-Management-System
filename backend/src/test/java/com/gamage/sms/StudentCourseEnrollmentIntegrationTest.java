@@ -6,7 +6,6 @@ import com.gamage.sms.dto.RegisterRequest;
 import com.gamage.sms.entity.Role;
 import com.gamage.sms.repository.CourseRepository;
 import com.gamage.sms.repository.EnrollmentRepository;
-import com.gamage.sms.repository.PaymentRepository;
 import com.gamage.sms.repository.StudentRepository;
 import com.gamage.sms.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -40,9 +39,6 @@ class StudentCourseEnrollmentIntegrationTest {
     private EnrollmentRepository enrollmentRepository;
 
     @Autowired
-    private PaymentRepository paymentRepository;
-
-    @Autowired
     private StudentRepository studentRepository;
 
     @Autowired
@@ -56,7 +52,6 @@ class StudentCourseEnrollmentIntegrationTest {
     @BeforeEach
     void setUp() throws Exception {
         enrollmentRepository.deleteAll();
-        paymentRepository.deleteAll();
         studentRepository.deleteAll();
         courseRepository.deleteAll();
         userRepository.deleteAll();
@@ -168,12 +163,11 @@ class StudentCourseEnrollmentIntegrationTest {
                 .andExpect(jsonPath("$.status").value("GRADUATED"))
                 .andExpect(jsonPath("$.gpa").value(3.90));
 
-        // Get student detail includes enrollments and payments arrays
+        // Get student detail includes enrollments array
         mockMvc.perform(get("/api/students/" + studentId)
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.enrollments", hasSize(0)))
-                .andExpect(jsonPath("$.payments", hasSize(0)));
+                .andExpect(jsonPath("$.enrollments", hasSize(0)));
 
         // Delete student -> 204 and then 404 on fetch
         mockMvc.perform(delete("/api/students/" + studentId)
@@ -187,12 +181,12 @@ class StudentCourseEnrollmentIntegrationTest {
     }
 
     @Test
-    @DisplayName("Full Course & Enrollment lifecycle including default fee, WAIVED status, duplicate 409, closed 400, and capacity 400")
+    @DisplayName("Full Course & Enrollment lifecycle including duplicate 409, closed 400, and capacity 400")
     void courseAndEnrollmentRules() throws Exception {
         long s1 = createStudent("STU-001", "Alice", "Perera", "alice@student.edu");
         long s2 = createStudent("STU-002", "Bob", "Fernando", "bob@student.edu");
 
-        // Open course with maxCapacity = 1 and omitted fee (defaults to 250.00)
+        // Open course with maxCapacity = 1
         String openCoursePayload = """
                 {
                   "courseCode": "CS101",
@@ -212,7 +206,6 @@ class StudentCourseEnrollmentIntegrationTest {
                         .content(openCoursePayload))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.courseCode").value("CS101"))
-                .andExpect(jsonPath("$.fee").value(250.00))
                 .andReturn();
         long openCourseId = objectMapper.readTree(openCourseRes.getResponse().getContentAsString()).get("id").asLong();
 
@@ -223,7 +216,7 @@ class StudentCourseEnrollmentIntegrationTest {
                         .content(openCoursePayload))
                 .andExpect(status().isConflict());
 
-        // Closed course with custom fee
+        // Closed course
         String closedCoursePayload = """
                 {
                   "courseCode": "BM102",
@@ -233,7 +226,6 @@ class StudentCourseEnrollmentIntegrationTest {
                   "instructorName": "Dr. Ajith",
                   "semester": "Spring 2026",
                   "maxCapacity": 20,
-                  "fee": 180.50,
                   "status": "CLOSED"
                 }
                 """;
@@ -242,7 +234,7 @@ class StudentCourseEnrollmentIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(closedCoursePayload))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.fee").value(180.50))
+                .andExpect(jsonPath("$.courseCode").value("BM102"))
                 .andReturn();
         long closedCourseId = objectMapper.readTree(closedCourseRes.getResponse().getContentAsString()).get("id").asLong();
 
@@ -261,7 +253,7 @@ class StudentCourseEnrollmentIntegrationTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400));
 
-        // Enroll student 1 in CS101 -> 201 Created with paymentStatus = WAIVED
+        // Enroll student 1 in CS101 -> 201 Created
         MvcResult enrollRes = mockMvc.perform(post("/api/enrollments")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -271,9 +263,7 @@ class StudentCourseEnrollmentIntegrationTest {
                 .andExpect(jsonPath("$.courseCode").value("CS101"))
                 .andExpect(jsonPath("$.instructorName").value("Dr. Nimal"))
                 .andExpect(jsonPath("$.credits").value(3))
-                .andExpect(jsonPath("$.courseFee").value(250.00))
                 .andExpect(jsonPath("$.status").value("ENROLLED"))
-                .andExpect(jsonPath("$.paymentStatus").value("WAIVED"))
                 .andReturn();
         long enrollmentId = objectMapper.readTree(enrollRes.getResponse().getContentAsString()).get("id").asLong();
 

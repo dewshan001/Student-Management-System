@@ -5,7 +5,6 @@ import com.gamage.sms.config.DataSeeder;
 import com.gamage.sms.dto.LoginRequest;
 import com.gamage.sms.repository.CourseRepository;
 import com.gamage.sms.repository.EnrollmentRepository;
-import com.gamage.sms.repository.PaymentRepository;
 import com.gamage.sms.repository.StudentRepository;
 import com.gamage.sms.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -52,32 +51,27 @@ class DataSeederAndOpenApiIntegrationTest {
     private EnrollmentRepository enrollmentRepository;
 
     @Autowired
-    private PaymentRepository paymentRepository;
-
-    @Autowired
     private PasswordEncoder passwordEncoder;
 
     @BeforeEach
     void setUp() {
         enrollmentRepository.deleteAll();
-        paymentRepository.deleteAll();
         studentRepository.deleteAll();
         courseRepository.deleteAll();
         userRepository.deleteAll();
     }
 
     @Test
-    @DisplayName("DataSeeder idempotently seeds 3 users, 8 students, 6 courses, 12 payments, and 12 linked enrollments")
+    @DisplayName("DataSeeder idempotently seeds 3 users, 8 students, 6 courses, and 12 enrollments")
     void dataSeederIsIdempotentAndDemoAccountsWorkEndToEnd() throws Exception {
         DataSeeder seeder = new DataSeeder(
-                true, userRepository, studentRepository, courseRepository, enrollmentRepository, paymentRepository, passwordEncoder
+                true, userRepository, studentRepository, courseRepository, enrollmentRepository, passwordEncoder
         );
 
         seeder.run();
         assertThat(userRepository.count()).isEqualTo(3);
         assertThat(studentRepository.count()).isEqualTo(8);
         assertThat(courseRepository.count()).isEqualTo(6);
-        assertThat(paymentRepository.count()).isEqualTo(12);
         assertThat(enrollmentRepository.count()).isEqualTo(12);
 
         // Running a second time must not duplicate records
@@ -85,10 +79,9 @@ class DataSeederAndOpenApiIntegrationTest {
         assertThat(userRepository.count()).isEqualTo(3);
         assertThat(studentRepository.count()).isEqualTo(8);
         assertThat(courseRepository.count()).isEqualTo(6);
-        assertThat(paymentRepository.count()).isEqualTo(12);
         assertThat(enrollmentRepository.count()).isEqualTo(12);
 
-        // Login as Student -> student dashboard shows Amal Silva's 2 paid courses ($600) and 3 open courses available
+        // Login as Student -> student dashboard shows Amal Silva's 2 enrolled courses and 3 open courses available
         String studentToken = loginAndGetToken("student@sms.edu", "Student@123", "STUDENT");
         mockMvc.perform(get("/api/dashboard/student")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + studentToken))
@@ -97,13 +90,10 @@ class DataSeederAndOpenApiIntegrationTest {
                 .andExpect(jsonPath("$.enrolledCoursesCount").value(2))
                 .andExpect(jsonPath("$.completedCoursesCount").value(0))
                 .andExpect(jsonPath("$.totalCredits").value(7))
-                .andExpect(jsonPath("$.totalPaid").value(600.00))
-                .andExpect(jsonPath("$.paymentsCount").value(2))
                 .andExpect(jsonPath("$.enrollments", hasSize(2)))
-                .andExpect(jsonPath("$.availableCourses", hasSize(3)))
-                .andExpect(jsonPath("$.recentPayments", hasSize(2)));
+                .andExpect(jsonPath("$.availableCourses", hasSize(3)));
 
-        // Login as Instructor -> stats scoped strictly to CS101 & SE301 (4 students, 5 enrollments, $1450 revenue)
+        // Login as Instructor -> stats scoped strictly to CS101 & SE301 (4 students, 5 enrollments)
         String instructorToken = loginAndGetToken("instructor@sms.edu", "Instructor@123", "INSTRUCTOR");
         mockMvc.perform(get("/api/dashboard/stats")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + instructorToken))
@@ -111,11 +101,9 @@ class DataSeederAndOpenApiIntegrationTest {
                 .andExpect(jsonPath("$.scope").value("INSTRUCTOR"))
                 .andExpect(jsonPath("$.totalCourses").value(2))
                 .andExpect(jsonPath("$.totalStudents").value(4))
-                .andExpect(jsonPath("$.totalEnrollments").value(5))
-                .andExpect(jsonPath("$.totalPayments").value(5))
-                .andExpect(jsonPath("$.totalRevenue").value(1450.00));
+                .andExpect(jsonPath("$.totalEnrollments").value(5));
 
-        // Login as Admin -> stats cover all 8 students, 6 courses, 12 enrollments, 12 payments ($3650 revenue)
+        // Login as Admin -> stats cover all 8 students, 6 courses, 12 enrollments
         String adminToken = loginAndGetToken("admin@sms.edu", "Admin@123", "ADMIN");
         mockMvc.perform(get("/api/dashboard/stats")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
@@ -123,9 +111,7 @@ class DataSeederAndOpenApiIntegrationTest {
                 .andExpect(jsonPath("$.scope").value("ADMIN"))
                 .andExpect(jsonPath("$.totalStudents").value(8))
                 .andExpect(jsonPath("$.totalCourses").value(6))
-                .andExpect(jsonPath("$.totalEnrollments").value(12))
-                .andExpect(jsonPath("$.totalPayments").value(12))
-                .andExpect(jsonPath("$.totalRevenue").value(3650.00));
+                .andExpect(jsonPath("$.totalEnrollments").value(12));
     }
 
     @Test

@@ -8,7 +8,6 @@ import com.gamage.sms.dto.PageResponse;
 import com.gamage.sms.entity.Course;
 import com.gamage.sms.entity.CourseStatus;
 import com.gamage.sms.entity.Enrollment;
-import com.gamage.sms.entity.EnrollmentPaymentStatus;
 import com.gamage.sms.entity.EnrollmentStatus;
 import com.gamage.sms.entity.Role;
 import com.gamage.sms.entity.Student;
@@ -18,7 +17,6 @@ import com.gamage.sms.exception.ConflictException;
 import com.gamage.sms.exception.ResourceNotFoundException;
 import com.gamage.sms.repository.CourseRepository;
 import com.gamage.sms.repository.EnrollmentRepository;
-import com.gamage.sms.repository.PaymentRepository;
 import com.gamage.sms.repository.UserRepository;
 import jakarta.persistence.criteria.Join;
 import jakarta.persistence.criteria.JoinType;
@@ -32,8 +30,6 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -46,25 +42,22 @@ import java.util.Set;
 public class CourseService {
 
     private static final Set<String> ALLOWED_SORT_FIELDS = Set.of(
-            "id", "courseCode", "title", "credits", "department", "instructorName", "semester", "maxCapacity", "fee", "status", "createdAt", "updatedAt"
+            "id", "courseCode", "title", "credits", "department", "instructorName", "semester", "maxCapacity", "status", "createdAt", "updatedAt"
     );
 
     private final CourseRepository courseRepository;
     private final EnrollmentRepository enrollmentRepository;
-    private final PaymentRepository paymentRepository;
     private final UserRepository userRepository;
     private final CurrentUserService currentUserService;
 
     public CourseService(
             CourseRepository courseRepository,
             EnrollmentRepository enrollmentRepository,
-            PaymentRepository paymentRepository,
             UserRepository userRepository,
             CurrentUserService currentUserService
     ) {
         this.courseRepository = courseRepository;
         this.enrollmentRepository = enrollmentRepository;
-        this.paymentRepository = paymentRepository;
         this.userRepository = userRepository;
         this.currentUserService = currentUserService;
     }
@@ -88,7 +81,7 @@ public class CourseService {
         Sort.Direction direction = "asc".equalsIgnoreCase(sortDir) ? Sort.Direction.ASC : Sort.Direction.DESC;
         Pageable pageable = PageRequest.of(safePage, safeSize, Sort.by(direction, safeSortBy));
 
-        Map<Long, StudentCourseEnrollmentState> studentEnrollmentByCourseId = new HashMap<>();
+        Map<Long, EnrollmentStatus> studentEnrollmentByCourseId = new HashMap<>();
         Collection<Long> restrictCourseIds = null;
         User instructorFilter = null;
 
@@ -97,11 +90,7 @@ public class CourseService {
             for (Object[] row : enrollmentRepository.findStudentCourseStatuses(self.getId())) {
                 Long enrolledCourseId = ((Number) row[0]).longValue();
                 EnrollmentStatus enrollmentStatus = (EnrollmentStatus) row[1];
-                EnrollmentPaymentStatus paymentStatus = (EnrollmentPaymentStatus) row[2];
-                studentEnrollmentByCourseId.put(
-                        enrolledCourseId,
-                        new StudentCourseEnrollmentState(enrollmentStatus, paymentStatus)
-                );
+                studentEnrollmentByCourseId.put(enrolledCourseId, enrollmentStatus);
             }
             if (Boolean.TRUE.equals(mineOnly)) {
                 if (studentEnrollmentByCourseId.isEmpty()) {
@@ -120,18 +109,17 @@ public class CourseService {
         Page<CourseDto> dtoPage = coursePage.map(c -> {
             long count = countsByCourseId.getOrDefault(c.getId(), 0L);
             if (currentUser.getRole() == Role.STUDENT) {
-                StudentCourseEnrollmentState myEnrollment = studentEnrollmentByCourseId.get(c.getId());
+                EnrollmentStatus myEnrollmentStatus = studentEnrollmentByCourseId.get(c.getId());
                 return CourseDto.from(
                         c,
                         count,
-                        myEnrollment != null,
-                        myEnrollment != null ? myEnrollment.status() : null,
-                        myEnrollment != null ? myEnrollment.paymentStatus() : null,
+                        myEnrollmentStatus != null,
+                        myEnrollmentStatus,
                         false
                 );
             }
             if (currentUser.getRole() == Role.INSTRUCTOR) {
-                return CourseDto.from(c, count, false, null, null, currentUserService.isCourseTaughtBy(c, currentUser));
+                return CourseDto.from(c, count, false, null, currentUserService.isCourseTaughtBy(c, currentUser));
             }
             return CourseDto.from(c, count);
         });
@@ -147,7 +135,6 @@ public class CourseService {
         long activeCount;
         boolean enrolledByCurrentUser = false;
         EnrollmentStatus currentUserEnrollmentStatus = null;
-        EnrollmentPaymentStatus currentUserPaymentStatus = null;
         boolean taughtByCurrentUser = false;
         List<Enrollment> visibleEnrollments;
 
@@ -176,7 +163,6 @@ public class CourseService {
             if (mine != null) {
                 enrolledByCurrentUser = true;
                 currentUserEnrollmentStatus = mine.getStatus();
-                currentUserPaymentStatus = mine.getPaymentStatus();
                 visibleEnrollments = List.of(mine);
             } else {
                 visibleEnrollments = List.of();
@@ -192,7 +178,6 @@ public class CourseService {
                 activeCount,
                 enrolledByCurrentUser,
                 currentUserEnrollmentStatus,
-                currentUserPaymentStatus,
                 taughtByCurrentUser,
                 enrollmentDtos
         );
@@ -233,8 +218,6 @@ public class CourseService {
                 .orElseThrow(() -> new ResourceNotFoundException("Course not found with id: " + id));
         enrollmentRepository.deleteByCourseId(id);
         enrollmentRepository.flush();
-        paymentRepository.deleteByCourseId(id);
-        paymentRepository.flush();
         courseRepository.delete(course);
     }
 
@@ -259,10 +242,6 @@ public class CourseService {
 
         course.setSemester(request.semester().trim());
         course.setMaxCapacity(request.maxCapacity());
-        BigDecimal fee = request.fee() != null
-                ? request.fee().setScale(2, RoundingMode.HALF_UP)
-                : (course.getFee() != null ? course.getFee() : Course.DEFAULT_FEE);
-        course.setFee(fee);
         course.setStatus(request.status() != null
                 ? request.status()
                 : (course.getStatus() != null ? course.getStatus() : CourseStatus.OPEN));
@@ -334,11 +313,5 @@ public class CourseService {
         }
         String trimmed = value.trim();
         return trimmed.isEmpty() ? null : trimmed;
-    }
-
-    private record StudentCourseEnrollmentState(
-            EnrollmentStatus status,
-            EnrollmentPaymentStatus paymentStatus
-    ) {
     }
 }

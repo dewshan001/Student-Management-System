@@ -3,6 +3,7 @@ package com.gamage.sms.controller;
 import com.gamage.sms.dto.EnrollmentCreateRequest;
 import com.gamage.sms.dto.EnrollmentDto;
 import com.gamage.sms.dto.EnrollmentUpdateRequest;
+import com.gamage.sms.dto.SelfEnrollRequest;
 import com.gamage.sms.service.EnrollmentService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -32,6 +33,13 @@ public class EnrollmentController {
             @RequestParam(required = false) Long courseId
     ) {
         return ResponseEntity.ok(enrollmentService.findAll(studentId, courseId));
+    }
+
+    @PostMapping("/self-enroll")
+    @PreAuthorize("hasRole('STUDENT')")
+    @Operation(summary = "Self-enroll the authenticated student in an open course (Student)")
+    public ResponseEntity<EnrollmentDto> selfEnroll(@Valid @RequestBody SelfEnrollRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(enrollmentService.selfEnroll(request.courseId()));
     }
 
     @PostMapping
