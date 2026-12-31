@@ -1,0 +1,201 @@
+package com.gamage.sms.config;
+
+import com.gamage.sms.entity.*;
+import com.gamage.sms.repository.CourseRepository;
+import com.gamage.sms.repository.EnrollmentRepository;
+import com.gamage.sms.repository.StudentRepository;
+import com.gamage.sms.repository.UserRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.CommandLineRunner;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.List;
+
+@Component
+public class DataSeeder implements CommandLineRunner {
+
+    private static final Logger log = LoggerFactory.getLogger(DataSeeder.class);
+
+    private final boolean seedEnabled;
+    private final UserRepository userRepository;
+    private final StudentRepository studentRepository;
+    private final CourseRepository courseRepository;
+    private final EnrollmentRepository enrollmentRepository;
+    private final PasswordEncoder passwordEncoder;
+
+    public DataSeeder(
+            @Value("${app.seed.enabled:true}") boolean seedEnabled,
+            UserRepository userRepository,
+            StudentRepository studentRepository,
+            CourseRepository courseRepository,
+            EnrollmentRepository enrollmentRepository,
+            PasswordEncoder passwordEncoder
+    ) {
+        this.seedEnabled = seedEnabled;
+        this.userRepository = userRepository;
+        this.studentRepository = studentRepository;
+        this.courseRepository = courseRepository;
+        this.enrollmentRepository = enrollmentRepository;
+        this.passwordEncoder = passwordEncoder;
+    }
+
+    @Override
+    @Transactional
+    public void run(String... args) {
+        if (!seedEnabled) {
+            return;
+        }
+
+        seedUsers();
+        List<Student> students = seedStudents();
+        List<Course> courses = seedCourses();
+        seedEnrollments(students, courses);
+    }
+
+    private void seedUsers() {
+        if (userRepository.count() > 0) {
+            return;
+        }
+        List<User> users = List.of(
+                new User("System Administrator", "admin@sms.edu", passwordEncoder.encode("Admin@123"), Role.ADMIN, true),
+                new User("Dr. Nimal Fernando", "instructor@sms.edu", passwordEncoder.encode("Instructor@123"), Role.INSTRUCTOR, true),
+                new User("Amal Silva", "student@sms.edu", passwordEncoder.encode("Student@123"), Role.STUDENT, true)
+        );
+        userRepository.saveAll(users);
+        log.info("Seeded {} demo users", users.size());
+    }
+
+    private List<Student> seedStudents() {
+        if (studentRepository.count() > 0) {
+            return studentRepository.findAll();
+        }
+        List<Student> students = List.of(
+                buildStudent("STU-2026-001", "Amal", "Silva", "amal.silva@student.edu", "+94 77 123 4567",
+                        LocalDate.of(2003, 5, 14), "42 Galle Road, Colombo 03", LocalDate.of(2026, 1, 15), StudentStatus.ACTIVE, new BigDecimal("3.78")),
+                buildStudent("STU-2026-002", "Nethmi", "Perera", "nethmi.perera@student.edu", "+94 71 234 5678",
+                        LocalDate.of(2004, 2, 22), "18 Kandy Road, Peradeniya", LocalDate.of(2026, 1, 16), StudentStatus.ACTIVE, new BigDecimal("3.92")),
+                buildStudent("STU-2026-003", "Kavindu", "Jayasinghe", "kavindu.jayasinghe@student.edu", "+94 76 345 6789",
+                        LocalDate.of(2002, 11, 9), "75 High Level Road, Nugegoda", LocalDate.of(2026, 1, 18), StudentStatus.ACTIVE, new BigDecimal("3.45")),
+                buildStudent("STU-2026-004", "Aisha", "Rahman", "aisha.rahman@student.edu", "+94 77 456 7890",
+                        LocalDate.of(2003, 8, 3), "120 Duplication Road, Colombo 04", LocalDate.of(2026, 2, 1), StudentStatus.ACTIVE, new BigDecimal("3.86")),
+                buildStudent("STU-2026-005", "Tharindu", "Bandara", "tharindu.bandara@student.edu", "+94 70 567 8901",
+                        LocalDate.of(2001, 4, 19), "9 Temple Street, Kandy", LocalDate.of(2025, 9, 10), StudentStatus.GRADUATED, new BigDecimal("3.64")),
+                buildStudent("STU-2026-006", "Dilini", "Wickramasinghe", "dilini.w@student.edu", "+94 77 678 9012",
+                        LocalDate.of(2004, 7, 27), "54 Beach Road, Matara", LocalDate.of(2026, 2, 10), StudentStatus.ACTIVE, new BigDecimal("3.51")),
+                buildStudent("STU-2026-007", "Shehan", "De Mel", "shehan.demel@student.edu", "+94 75 789 0123",
+                        LocalDate.of(2002, 12, 5), "31 Negombo Road, Wattala", LocalDate.of(2026, 2, 14), StudentStatus.INACTIVE, new BigDecimal("2.95")),
+                buildStudent("STU-2026-008", "Hasini", "Gunawardena", "hasini.g@student.edu", "+94 71 890 1234",
+                        LocalDate.of(2003, 3, 30), "88 Main Street, Galle", LocalDate.of(2026, 3, 1), StudentStatus.ACTIVE, new BigDecimal("3.71"))
+        );
+        List<Student> saved = studentRepository.saveAll(students);
+        log.info("Seeded {} sample students", saved.size());
+        return saved;
+    }
+
+    private List<Course> seedCourses() {
+        if (courseRepository.count() > 0) {
+            return courseRepository.findAll();
+        }
+        List<Course> courses = List.of(
+                buildCourse("CS101", "Introduction to Computer Science",
+                        "Foundational programming concepts, problem solving, and algorithmic thinking using modern languages.",
+                        3, "Computer Science", "Dr. Nimal Fernando", "Fall 2026", 40, CourseStatus.OPEN),
+                buildCourse("CS204", "Data Structures and Algorithms",
+                        "Trees, graphs, hash tables, dynamic programming, and asymptotic complexity analysis.",
+                        4, "Computer Science", "Prof. Sanduni Rajapaksha", "Fall 2026", 35, CourseStatus.OPEN),
+                buildCourse("SE301", "Enterprise Web Engineering",
+                        "Full-stack engineering with Spring Boot, RESTful APIs, relational databases, and React/Next.js.",
+                        4, "Software Engineering", "Dr. Nimal Fernando", "Fall 2026", 30, CourseStatus.OPEN),
+                buildCourse("DS210", "Database Systems and SQL",
+                        "Relational modeling, normalization, transactions, indexing, and PostgreSQL performance tuning.",
+                        3, "Data Science", "Dr. Ruwan Senanayake", "Fall 2026", 35, CourseStatus.OPEN),
+                buildCourse("AI405", "Applied Machine Learning",
+                        "Supervised and unsupervised learning, model evaluation, neural networks, and MLOps basics.",
+                        4, "Artificial Intelligence", "Prof. Chamari Silva", "Fall 2026", 25, CourseStatus.OPEN),
+                buildCourse("BM102", "Principles of Management",
+                        "Organizational strategy, leadership principles, operations planning, and business ethics.",
+                        3, "Business Management", "Dr. Ajith Kumara", "Spring 2026", 50, CourseStatus.CLOSED)
+        );
+        List<Course> saved = courseRepository.saveAll(courses);
+        log.info("Seeded {} sample courses", saved.size());
+        return saved;
+    }
+
+    private void seedEnrollments(List<Student> students, List<Course> courses) {
+        if (enrollmentRepository.count() > 0 || students.size() < 8 || courses.size() < 6) {
+            return;
+        }
+        List<Enrollment> enrollments = List.of(
+                new Enrollment(students.get(0), courses.get(0), "A", EnrollmentStatus.ENROLLED),
+                new Enrollment(students.get(0), courses.get(2), "A-", EnrollmentStatus.ENROLLED),
+                new Enrollment(students.get(1), courses.get(0), "A", EnrollmentStatus.ENROLLED),
+                new Enrollment(students.get(1), courses.get(1), "A", EnrollmentStatus.ENROLLED),
+                new Enrollment(students.get(1), courses.get(4), "IP", EnrollmentStatus.ENROLLED),
+                new Enrollment(students.get(2), courses.get(1), "B+", EnrollmentStatus.ENROLLED),
+                new Enrollment(students.get(2), courses.get(3), "B", EnrollmentStatus.ENROLLED),
+                new Enrollment(students.get(3), courses.get(2), "A", EnrollmentStatus.ENROLLED),
+                new Enrollment(students.get(3), courses.get(3), "A-", EnrollmentStatus.ENROLLED),
+                new Enrollment(students.get(4), courses.get(5), "A-", EnrollmentStatus.COMPLETED),
+                new Enrollment(students.get(5), courses.get(0), "B+", EnrollmentStatus.ENROLLED),
+                new Enrollment(students.get(7), courses.get(4), "IP", EnrollmentStatus.ENROLLED)
+        );
+        enrollmentRepository.saveAll(enrollments);
+        log.info("Seeded {} sample enrollments", enrollments.size());
+    }
+
+    private Student buildStudent(
+            String code,
+            String firstName,
+            String lastName,
+            String email,
+            String phone,
+            LocalDate dob,
+            String address,
+            LocalDate enrollmentDate,
+            StudentStatus status,
+            BigDecimal gpa
+    ) {
+        Student s = new Student();
+        s.setStudentCode(code);
+        s.setFirstName(firstName);
+        s.setLastName(lastName);
+        s.setEmail(email);
+        s.setPhone(phone);
+        s.setDateOfBirth(dob);
+        s.setAddress(address);
+        s.setEnrollmentDate(enrollmentDate);
+        s.setStatus(status);
+        s.setGpa(gpa);
+        return s;
+    }
+
+    private Course buildCourse(
+            String code,
+            String title,
+            String description,
+            int credits,
+            String department,
+            String instructorName,
+            String semester,
+            int maxCapacity,
+            CourseStatus status
+    ) {
+        Course c = new Course();
+        c.setCourseCode(code);
+        c.setTitle(title);
+        c.setDescription(description);
+        c.setCredits(credits);
+        c.setDepartment(department);
+        c.setInstructorName(instructorName);
+        c.setSemester(semester);
+        c.setMaxCapacity(maxCapacity);
+        c.setStatus(status);
+        return c;
+    }
+}
