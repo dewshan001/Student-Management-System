@@ -3,6 +3,7 @@ package com.gamage.sms.security;
 import com.gamage.sms.entity.User;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
+import io.jsonwebtoken.JwtParser;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
@@ -24,6 +25,7 @@ public class JwtService {
     private static final Logger log = LoggerFactory.getLogger(JwtService.class);
 
     private final SecretKey signingKey;
+    private final JwtParser jwtParser;
     private final long expirationMs;
 
     public JwtService(
@@ -37,6 +39,7 @@ public class JwtService {
             throw new IllegalStateException("JWT expiration (app.jwt.expiration-ms) must be positive");
         }
         this.signingKey = buildSigningKey(secret.trim());
+        this.jwtParser = Jwts.parser().verifyWith(this.signingKey).build();
         this.expirationMs = expirationMs;
     }
 
@@ -57,15 +60,21 @@ public class JwtService {
         return parseClaims(token).getSubject();
     }
 
+    public String extractValidUsername(String token) {
+        Claims claims = parseClaims(token);
+        String subject = claims.getSubject();
+        Date expiration = claims.getExpiration();
+        if (subject == null || expiration == null || !expiration.after(new Date())) {
+            return null;
+        }
+        return subject;
+    }
+
     public boolean isTokenValid(String token, UserDetails userDetails) {
         try {
-            Claims claims = parseClaims(token);
-            String subject = claims.getSubject();
-            Date expiration = claims.getExpiration();
+            String subject = extractValidUsername(token);
             return subject != null
                     && subject.equalsIgnoreCase(userDetails.getUsername())
-                    && expiration != null
-                    && expiration.after(new Date())
                     && userDetails.isEnabled();
         } catch (JwtException | IllegalArgumentException ex) {
             return false;
@@ -77,11 +86,7 @@ public class JwtService {
     }
 
     private Claims parseClaims(String token) {
-        return Jwts.parser()
-                .verifyWith(signingKey)
-                .build()
-                .parseSignedClaims(token)
-                .getPayload();
+        return jwtParser.parseSignedClaims(token).getPayload();
     }
 
     private SecretKey buildSigningKey(String secret) {

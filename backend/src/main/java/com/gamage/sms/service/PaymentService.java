@@ -77,18 +77,24 @@ public class PaymentService {
             throw new AccessDeniedException("Only students and administrators can process course payments");
         }
 
-        Course course = courseRepository.findByIdWithInstructor(request.courseId())
+        Course course = courseRepository.findById(request.courseId())
                 .orElseThrow(() -> new ResourceNotFoundException("Course not found with id: " + request.courseId()));
 
         if (course.getStatus() != CourseStatus.OPEN) {
             throw new BadRequestException("Course '" + course.getCourseCode() + "' is not open for enrollment (status: " + course.getStatus() + ")");
         }
 
-        if (enrollmentRepository.existsByStudentIdAndCourseId(student.getId(), course.getId())) {
+        List<Object[]> occupancyRows = enrollmentRepository.checkEnrollmentAndCourseOccupancy(
+                student.getId(), course.getId(), EnrollmentStatus.DROPPED
+        );
+        Object[] occupancy = occupancyRows.get(0);
+        boolean alreadyEnrolled = ((Number) occupancy[0]).longValue() > 0L;
+        long currentEnrolled = ((Number) occupancy[1]).longValue();
+
+        if (alreadyEnrolled) {
             throw new ConflictException("Student '" + student.getStudentCode() + "' is already enrolled in course '" + course.getCourseCode() + "'");
         }
 
-        long currentEnrolled = enrollmentRepository.countByCourseIdAndStatusNot(course.getId(), EnrollmentStatus.DROPPED);
         if (currentEnrolled >= course.getMaxCapacity()) {
             throw new BadRequestException("Course '" + course.getCourseCode() + "' has reached its maximum capacity of " + course.getMaxCapacity());
         }
@@ -158,21 +164,23 @@ public class PaymentService {
                 payments = paymentRepository.findAllWithDetails();
             }
         } else if (currentUser.getRole() == Role.INSTRUCTOR) {
-            List<Long> courseIds = currentUserService.getInstructorCourseIds(currentUser);
-            if (courseIds.isEmpty()) {
-                return List.of();
-            }
-            if (courseId != null) {
-                if (!courseIds.contains(courseId)) {
-                    return List.of();
-                }
-                payments = studentId != null
-                        ? paymentRepository.findByStudentIdAndCourseIdWithDetails(studentId, courseId)
-                        : paymentRepository.findByCourseIdWithDetails(courseId);
+            String fullName = currentUser.getFullName() != null ? currentUser.getFullName().trim() : "";
+            if (studentId != null && courseId != null) {
+                payments = paymentRepository.findByInstructorAndStudentIdAndCourseIdWithDetails(
+                        currentUser.getId(), fullName, studentId, courseId
+                );
+            } else if (studentId != null) {
+                payments = paymentRepository.findByInstructorAndStudentIdWithDetails(
+                        currentUser.getId(), fullName, studentId
+                );
+            } else if (courseId != null) {
+                payments = paymentRepository.findByInstructorAndCourseIdWithDetails(
+                        currentUser.getId(), fullName, courseId
+                );
             } else {
-                payments = studentId != null
-                        ? paymentRepository.findByStudentIdAndCourseIdInWithDetails(studentId, courseIds)
-                        : paymentRepository.findByCourseIdInWithDetails(courseIds);
+                payments = paymentRepository.findByInstructorWithDetails(
+                        currentUser.getId(), fullName
+                );
             }
         } else {
             Student self = currentUserService.resolveOrCreateStudentForUser(currentUser);

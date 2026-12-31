@@ -46,8 +46,11 @@ public class CurrentUserService {
         }
 
         if (authentication.getPrincipal() instanceof CustomUserPrincipal principal) {
-            return userRepository.findById(principal.getUser().getId())
-                    .orElseThrow(() -> new UnauthorizedException("Authenticated user no longer exists"));
+            User user = principal.getUser();
+            if (user == null || !user.isActive()) {
+                throw new UnauthorizedException("Authenticated user is no longer active");
+            }
+            return user;
         }
 
         return userRepository.findByEmailIgnoreCase(authentication.getName())
@@ -88,7 +91,7 @@ public class CurrentUserService {
         if (byEmail.isPresent()) {
             Student existing = byEmail.get();
             if (existing.getUser() == null) {
-                existing.setUser(user);
+                existing.setUser(userRepository.getReferenceById(user.getId()));
                 return studentRepository.saveAndFlush(existing);
             }
             if (existing.getUser().getId().equals(user.getId())) {
@@ -119,7 +122,7 @@ public class CurrentUserService {
         student.setEmail(normalizedEmail);
         student.setEnrollmentDate(LocalDate.now());
         student.setStatus(StudentStatus.ACTIVE);
-        student.setUser(user);
+        student.setUser(userRepository.getReferenceById(user.getId()));
         return studentRepository.saveAndFlush(student);
     }
 

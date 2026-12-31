@@ -18,7 +18,52 @@ public interface EnrollmentRepository extends JpaRepository<Enrollment, Long> {
 
     long countByStudentIdAndStatusNot(Long studentId, EnrollmentStatus status);
 
+    long countByStudentIdAndCourseIdInAndStatusNot(Long studentId, Collection<Long> courseIds, EnrollmentStatus status);
+
     long countByCourseIdAndStatusNot(Long courseId, EnrollmentStatus status);
+
+    @Query("""
+            SELECT COUNT(CASE WHEN e.student.id = :studentId THEN 1 ELSE NULL END),
+                   COUNT(CASE WHEN e.status <> :droppedStatus THEN 1 ELSE NULL END)
+            FROM Enrollment e
+            WHERE e.course.id = :courseId
+            """)
+    List<Object[]> checkEnrollmentAndCourseOccupancy(
+            @Param("studentId") Long studentId,
+            @Param("courseId") Long courseId,
+            @Param("droppedStatus") EnrollmentStatus droppedStatus
+    );
+
+    @Query("SELECT e.course.id, e.status, e.paymentStatus FROM Enrollment e WHERE e.student.id = :studentId")
+    List<Object[]> findStudentCourseStatuses(@Param("studentId") Long studentId);
+
+    @Query("SELECT e FROM Enrollment e JOIN FETCH e.student WHERE e.course.id IN :courseIds ORDER BY e.enrolledAt DESC, e.id DESC")
+    List<Enrollment> findByCourseIdInWithStudent(@Param("courseIds") Collection<Long> courseIds);
+
+    @Query("SELECT e FROM Enrollment e JOIN FETCH e.student JOIN FETCH e.course c LEFT JOIN FETCH c.instructorUser iu LEFT JOIN FETCH e.payment WHERE iu.id = :instructorId OR LOWER(c.instructorName) = LOWER(:instructorName) ORDER BY e.enrolledAt DESC, e.id DESC")
+    List<Enrollment> findByInstructorWithDetails(@Param("instructorId") Long instructorId, @Param("instructorName") String instructorName);
+
+    @Query("SELECT e FROM Enrollment e JOIN FETCH e.student JOIN FETCH e.course c LEFT JOIN FETCH c.instructorUser iu LEFT JOIN FETCH e.payment WHERE (iu.id = :instructorId OR LOWER(c.instructorName) = LOWER(:instructorName)) AND e.student.id = :studentId ORDER BY e.enrolledAt DESC, e.id DESC")
+    List<Enrollment> findByInstructorAndStudentIdWithDetails(
+            @Param("instructorId") Long instructorId,
+            @Param("instructorName") String instructorName,
+            @Param("studentId") Long studentId
+    );
+
+    @Query("SELECT e FROM Enrollment e JOIN FETCH e.student JOIN FETCH e.course c LEFT JOIN FETCH c.instructorUser iu LEFT JOIN FETCH e.payment WHERE (iu.id = :instructorId OR LOWER(c.instructorName) = LOWER(:instructorName)) AND c.id = :courseId ORDER BY e.enrolledAt DESC, e.id DESC")
+    List<Enrollment> findByInstructorAndCourseIdWithDetails(
+            @Param("instructorId") Long instructorId,
+            @Param("instructorName") String instructorName,
+            @Param("courseId") Long courseId
+    );
+
+    @Query("SELECT e FROM Enrollment e JOIN FETCH e.student JOIN FETCH e.course c LEFT JOIN FETCH c.instructorUser iu LEFT JOIN FETCH e.payment WHERE (iu.id = :instructorId OR LOWER(c.instructorName) = LOWER(:instructorName)) AND e.student.id = :studentId AND c.id = :courseId ORDER BY e.enrolledAt DESC, e.id DESC")
+    List<Enrollment> findByInstructorAndStudentIdAndCourseIdWithDetails(
+            @Param("instructorId") Long instructorId,
+            @Param("instructorName") String instructorName,
+            @Param("studentId") Long studentId,
+            @Param("courseId") Long courseId
+    );
 
     @Query("SELECT e FROM Enrollment e JOIN FETCH e.student JOIN FETCH e.course c LEFT JOIN FETCH c.instructorUser LEFT JOIN FETCH e.payment WHERE e.id = :id")
     Optional<Enrollment> findByIdWithDetails(@Param("id") Long id);

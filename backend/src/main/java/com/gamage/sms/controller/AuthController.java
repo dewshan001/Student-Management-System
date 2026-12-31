@@ -39,6 +39,6 @@ public class AuthController {
     @GetMapping("/me")
     @Operation(summary = "Get the currently authenticated user profile")
     public ResponseEntity<UserDto> me(Authentication authentication) {
-        return ResponseEntity.ok(authService.getCurrentUser(authentication.getName()));
+        return ResponseEntity.ok(authService.getCurrentUser(authentication));
     }
 }

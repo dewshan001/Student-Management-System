@@ -20,6 +20,8 @@ import com.gamage.sms.repository.CourseRepository;
 import com.gamage.sms.repository.EnrollmentRepository;
 import com.gamage.sms.repository.PaymentRepository;
 import com.gamage.sms.repository.UserRepository;
+import jakarta.persistence.criteria.Join;
+import jakarta.persistence.criteria.JoinType;
 import jakarta.persistence.criteria.Predicate;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
@@ -35,7 +37,6 @@ import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -87,14 +88,20 @@ public class CourseService {
         Sort.Direction direction = "asc".equalsIgnoreCase(sortDir) ? Sort.Direction.ASC : Sort.Direction.DESC;
         Pageable pageable = PageRequest.of(safePage, safeSize, Sort.by(direction, safeSortBy));
 
-        Map<Long, Enrollment> studentEnrollmentByCourseId = new HashMap<>();
-        Set<Long> instructorCourseIdSet = new HashSet<>();
+        Map<Long, StudentCourseEnrollmentState> studentEnrollmentByCourseId = new HashMap<>();
         Collection<Long> restrictCourseIds = null;
+        User instructorFilter = null;
 
         if (currentUser.getRole() == Role.STUDENT) {
             Student self = currentUserService.resolveOrCreateStudentForUser(currentUser);
-            for (Enrollment e : enrollmentRepository.findByStudentIdWithDetails(self.getId())) {
-                studentEnrollmentByCourseId.put(e.getCourse().getId(), e);
+            for (Object[] row : enrollmentRepository.findStudentCourseStatuses(self.getId())) {
+                Long enrolledCourseId = ((Number) row[0]).longValue();
+                EnrollmentStatus enrollmentStatus = (EnrollmentStatus) row[1];
+                EnrollmentPaymentStatus paymentStatus = (EnrollmentPaymentStatus) row[2];
+                studentEnrollmentByCourseId.put(
+                        enrolledCourseId,
+                        new StudentCourseEnrollmentState(enrollmentStatus, paymentStatus)
+                );
             }
             if (Boolean.TRUE.equals(mineOnly)) {
                 if (studentEnrollmentByCourseId.isEmpty()) {
@@ -102,36 +109,29 @@ public class CourseService {
                 }
                 restrictCourseIds = studentEnrollmentByCourseId.keySet();
             }
-        } else if (currentUser.getRole() == Role.INSTRUCTOR) {
-            List<Long> instructorCourseIds = currentUserService.getInstructorCourseIds(currentUser);
-            instructorCourseIdSet.addAll(instructorCourseIds);
-            if (Boolean.TRUE.equals(mineOnly)) {
-                if (instructorCourseIds.isEmpty()) {
-                    return PageResponse.from(new PageImpl<>(List.of(), pageable, 0));
-                }
-                restrictCourseIds = instructorCourseIds;
-            }
+        } else if (currentUser.getRole() == Role.INSTRUCTOR && Boolean.TRUE.equals(mineOnly)) {
+            instructorFilter = currentUser;
         }
 
-        Specification<Course> spec = buildSpec(search, status, department, restrictCourseIds);
+        Specification<Course> spec = buildSpec(search, status, department, restrictCourseIds, instructorFilter);
         Page<Course> coursePage = courseRepository.findAll(spec, pageable);
 
         Map<Long, Long> countsByCourseId = loadEnrollmentCounts(coursePage.getContent());
         Page<CourseDto> dtoPage = coursePage.map(c -> {
             long count = countsByCourseId.getOrDefault(c.getId(), 0L);
             if (currentUser.getRole() == Role.STUDENT) {
-                Enrollment myEnrollment = studentEnrollmentByCourseId.get(c.getId());
+                StudentCourseEnrollmentState myEnrollment = studentEnrollmentByCourseId.get(c.getId());
                 return CourseDto.from(
                         c,
                         count,
                         myEnrollment != null,
-                        myEnrollment != null ? myEnrollment.getStatus() : null,
-                        myEnrollment != null ? myEnrollment.getPaymentStatus() : null,
+                        myEnrollment != null ? myEnrollment.status() : null,
+                        myEnrollment != null ? myEnrollment.paymentStatus() : null,
                         false
                 );
             }
             if (currentUser.getRole() == Role.INSTRUCTOR) {
-                return CourseDto.from(c, count, false, null, null, instructorCourseIdSet.contains(c.getId()));
+                return CourseDto.from(c, count, false, null, null, currentUserService.isCourseTaughtBy(c, currentUser));
             }
             return CourseDto.from(c, count);
         });
@@ -143,11 +143,8 @@ public class CourseService {
         User currentUser = currentUserService.getCurrentUser();
         Course course = courseRepository.findByIdWithInstructor(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Course not found with id: " + id));
-        List<Enrollment> allEnrollments = enrollmentRepository.findByCourseIdWithDetails(id);
-        long activeCount = allEnrollments.stream()
-                .filter(e -> e.getStatus() != EnrollmentStatus.DROPPED)
-                .count();
 
+        long activeCount;
         boolean enrolledByCurrentUser = false;
         EnrollmentStatus currentUserEnrollmentStatus = null;
         EnrollmentPaymentStatus currentUserPaymentStatus = null;
@@ -155,11 +152,22 @@ public class CourseService {
         List<Enrollment> visibleEnrollments;
 
         if (currentUser.getRole() == Role.ADMIN) {
+            List<Enrollment> allEnrollments = enrollmentRepository.findByCourseIdWithDetails(id);
+            activeCount = countActive(allEnrollments);
             visibleEnrollments = allEnrollments;
         } else if (currentUser.getRole() == Role.INSTRUCTOR) {
             taughtByCurrentUser = currentUserService.isCourseTaughtBy(course, currentUser);
-            visibleEnrollments = taughtByCurrentUser ? allEnrollments : List.of();
+            if (taughtByCurrentUser) {
+                List<Enrollment> allEnrollments = enrollmentRepository.findByCourseIdWithDetails(id);
+                activeCount = countActive(allEnrollments);
+                visibleEnrollments = allEnrollments;
+            } else {
+                activeCount = enrollmentRepository.countByCourseIdAndStatusNot(id, EnrollmentStatus.DROPPED);
+                visibleEnrollments = List.of();
+            }
         } else {
+            List<Enrollment> allEnrollments = enrollmentRepository.findByCourseIdWithDetails(id);
+            activeCount = countActive(allEnrollments);
             Student self = currentUserService.resolveOrCreateStudentForUser(currentUser);
             Enrollment mine = allEnrollments.stream()
                     .filter(e -> e.getStudent().getId().equals(self.getId()))
@@ -264,12 +272,23 @@ public class CourseService {
             String search,
             CourseStatus status,
             String department,
-            Collection<Long> restrictCourseIds
+            Collection<Long> restrictCourseIds,
+            User instructorFilter
     ) {
         return (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
             if (restrictCourseIds != null) {
                 predicates.add(root.get("id").in(restrictCourseIds));
+            }
+            if (instructorFilter != null) {
+                Join<Course, User> instructorJoin = root.join("instructorUser", JoinType.LEFT);
+                String fullName = instructorFilter.getFullName() != null
+                        ? instructorFilter.getFullName().trim().toLowerCase(Locale.ROOT)
+                        : "";
+                predicates.add(cb.or(
+                        cb.equal(instructorJoin.get("id"), instructorFilter.getId()),
+                        cb.equal(cb.lower(root.get("instructorName")), fullName)
+                ));
             }
             if (status != null) {
                 predicates.add(cb.equal(root.get("status"), status));
@@ -303,11 +322,23 @@ public class CourseService {
         return counts;
     }
 
+    private long countActive(List<Enrollment> enrollments) {
+        return enrollments.stream()
+                .filter(e -> e.getStatus() != EnrollmentStatus.DROPPED)
+                .count();
+    }
+
     private String trimToNull(String value) {
         if (value == null) {
             return null;
         }
         String trimmed = value.trim();
         return trimmed.isEmpty() ? null : trimmed;
+    }
+
+    private record StudentCourseEnrollmentState(
+            EnrollmentStatus status,
+            EnrollmentPaymentStatus paymentStatus
+    ) {
     }
 }

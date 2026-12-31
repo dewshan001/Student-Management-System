@@ -19,6 +19,8 @@ import com.gamage.sms.repository.EnrollmentRepository;
 import com.gamage.sms.repository.PaymentRepository;
 import com.gamage.sms.repository.StudentRepository;
 import jakarta.persistence.criteria.Predicate;
+import jakarta.persistence.criteria.Root;
+import jakarta.persistence.criteria.Subquery;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
@@ -82,20 +84,15 @@ public class StudentService {
         Sort.Direction direction = "asc".equalsIgnoreCase(sortDir) ? Sort.Direction.ASC : Sort.Direction.DESC;
         Pageable pageable = PageRequest.of(safePage, safeSize, Sort.by(direction, safeSortBy));
 
-        List<Long> allowedStudentIds = null;
         List<Long> instructorCourseIds = null;
         if (currentUser.getRole() == Role.INSTRUCTOR) {
             instructorCourseIds = currentUserService.getInstructorCourseIds(currentUser);
             if (instructorCourseIds.isEmpty()) {
                 return PageResponse.from(new PageImpl<>(List.of(), pageable, 0));
             }
-            allowedStudentIds = enrollmentRepository.findDistinctStudentIdsByCourseIdIn(instructorCourseIds);
-            if (allowedStudentIds.isEmpty()) {
-                return PageResponse.from(new PageImpl<>(List.of(), pageable, 0));
-            }
         }
 
-        Specification<Student> spec = buildSpec(search, status, allowedStudentIds);
+        Specification<Student> spec = buildSpec(search, status, instructorCourseIds);
         Page<Student> studentPage = studentRepository.findAll(spec, pageable);
 
         Map<Long, Long> countsByStudentId = loadEnrollmentCounts(studentPage.getContent(), instructorCourseIds);
@@ -117,10 +114,13 @@ public class StudentService {
         List<Payment> payments;
         if (currentUser.getRole() == Role.INSTRUCTOR) {
             List<Long> instructorCourseIds = currentUserService.getInstructorCourseIds(currentUser);
-            if (instructorCourseIds.isEmpty() || !enrollmentRepository.existsByStudentIdAndCourseIdIn(id, instructorCourseIds)) {
+            if (instructorCourseIds.isEmpty()) {
                 throw new AccessDeniedException("You can only view students enrolled in your courses");
             }
             enrollments = enrollmentRepository.findByStudentIdAndCourseIdInWithDetails(id, instructorCourseIds);
+            if (enrollments.isEmpty()) {
+                throw new AccessDeniedException("You can only view students enrolled in your courses");
+            }
             payments = paymentRepository.findByStudentIdAndCourseIdInWithDetails(id, instructorCourseIds);
         } else {
             enrollments = enrollmentRepository.findByStudentIdWithDetails(id);
@@ -144,12 +144,7 @@ public class StudentService {
         String code = request.studentCode().trim();
         String email = request.email().trim().toLowerCase(Locale.ROOT);
 
-        if (studentRepository.existsByStudentCodeIgnoreCase(code)) {
-            throw new ConflictException("Student with code '" + code + "' already exists");
-        }
-        if (studentRepository.existsByEmailIgnoreCase(email)) {
-            throw new ConflictException("Student with email '" + email + "' already exists");
-        }
+        checkNoDuplicateCodeOrEmail(studentRepository.findConflictingCodeOrEmail(code, email), code, email);
 
         Student student = new Student();
         applyRequest(student, request, code, email);
@@ -174,24 +169,13 @@ public class StudentService {
         String code = request.studentCode().trim();
         String email = request.email().trim().toLowerCase(Locale.ROOT);
 
-        if (studentRepository.existsByStudentCodeIgnoreCaseAndIdNot(code, id)) {
-            throw new ConflictException("Student with code '" + code + "' already exists");
-        }
-        if (studentRepository.existsByEmailIgnoreCaseAndIdNot(email, id)) {
-            throw new ConflictException("Student with email '" + email + "' already exists");
-        }
+        checkNoDuplicateCodeOrEmail(studentRepository.findConflictingCodeOrEmailExcludingId(code, email, id), code, email);
 
         applyRequest(student, request, code, email);
         Student saved = studentRepository.saveAndFlush(student);
-        long enrolledCount;
-        if (instructorCourseIds != null) {
-            enrolledCount = enrollmentRepository.findByStudentIdAndCourseIdInWithDetails(id, instructorCourseIds)
-                    .stream()
-                    .filter(e -> e.getStatus() != EnrollmentStatus.DROPPED)
-                    .count();
-        } else {
-            enrolledCount = enrollmentRepository.countByStudentIdAndStatusNot(id, EnrollmentStatus.DROPPED);
-        }
+        long enrolledCount = instructorCourseIds != null
+                ? enrollmentRepository.countByStudentIdAndCourseIdInAndStatusNot(id, instructorCourseIds, EnrollmentStatus.DROPPED)
+                : enrollmentRepository.countByStudentIdAndStatusNot(id, EnrollmentStatus.DROPPED);
         return StudentDto.from(saved, enrolledCount);
     }
 
@@ -223,11 +207,36 @@ public class StudentService {
         student.setGpa(request.gpa());
     }
 
-    private Specification<Student> buildSpec(String search, StudentStatus status, Collection<Long> allowedIds) {
+    private void checkNoDuplicateCodeOrEmail(List<Object[]> conflicts, String code, String email) {
+        if (conflicts.isEmpty()) {
+            return;
+        }
+        for (Object[] row : conflicts) {
+            String existingCode = (String) row[0];
+            if (existingCode != null && existingCode.equalsIgnoreCase(code)) {
+                throw new ConflictException("Student with code '" + code + "' already exists");
+            }
+        }
+        for (Object[] row : conflicts) {
+            String existingEmail = (String) row[1];
+            if (existingEmail != null && existingEmail.equalsIgnoreCase(email)) {
+                throw new ConflictException("Student with email '" + email + "' already exists");
+            }
+        }
+    }
+
+    private Specification<Student> buildSpec(String search, StudentStatus status, Collection<Long> instructorCourseIds) {
         return (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
-            if (allowedIds != null) {
-                predicates.add(root.get("id").in(allowedIds));
+            if (instructorCourseIds != null && query != null) {
+                Subquery<Long> enrollmentSubquery = query.subquery(Long.class);
+                Root<Enrollment> enrollmentRoot = enrollmentSubquery.from(Enrollment.class);
+                enrollmentSubquery.select(cb.literal(1L))
+                        .where(
+                                cb.equal(enrollmentRoot.get("student").get("id"), root.get("id")),
+                                enrollmentRoot.get("course").get("id").in(instructorCourseIds)
+                        );
+                predicates.add(cb.exists(enrollmentSubquery));
             }
             if (status != null) {
                 predicates.add(cb.equal(root.get("status"), status));

@@ -19,12 +19,14 @@ import com.gamage.sms.repository.CourseRepository;
 import com.gamage.sms.repository.EnrollmentRepository;
 import com.gamage.sms.repository.PaymentRepository;
 import com.gamage.sms.repository.StudentRepository;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -79,45 +81,46 @@ public class DashboardService {
         List<Enrollment> enrollments = enrollmentRepository.findByStudentIdWithDetails(student.getId());
         List<Payment> payments = paymentRepository.findByStudentIdWithDetails(student.getId());
 
-        long enrolledCoursesCount = enrollments.stream()
-                .filter(e -> e.getStatus() == EnrollmentStatus.ENROLLED)
-                .count();
-        long completedCoursesCount = enrollments.stream()
-                .filter(e -> e.getStatus() == EnrollmentStatus.COMPLETED)
-                .count();
-        long totalCredits = enrollments.stream()
-                .filter(e -> e.getStatus() != EnrollmentStatus.DROPPED)
-                .mapToLong(e -> e.getCourse().getCredits())
-                .sum();
+        long enrolledCoursesCount = 0L;
+        long completedCoursesCount = 0L;
+        long totalCredits = 0L;
+        for (Enrollment e : enrollments) {
+            if (e.getStatus() == EnrollmentStatus.ENROLLED) {
+                enrolledCoursesCount++;
+            } else if (e.getStatus() == EnrollmentStatus.COMPLETED) {
+                completedCoursesCount++;
+            }
+            if (e.getStatus() != EnrollmentStatus.DROPPED) {
+                totalCredits += e.getCourse().getCredits();
+            }
+        }
 
-        BigDecimal totalPaid = payments.stream()
-                .filter(p -> p.getStatus() == PaymentStatus.PAID)
-                .map(Payment::getAmount)
-                .reduce(BigDecimal.ZERO, BigDecimal::add)
-                .setScale(2, RoundingMode.HALF_UP);
-        long paymentsCount = payments.stream()
-                .filter(p -> p.getStatus() == PaymentStatus.PAID)
-                .count();
+        BigDecimal totalPaid = BigDecimal.ZERO;
+        long paymentsCount = 0L;
+        for (Payment p : payments) {
+            if (p.getStatus() == PaymentStatus.PAID) {
+                totalPaid = totalPaid.add(p.getAmount());
+                paymentsCount++;
+            }
+        }
+        totalPaid = totalPaid.setScale(2, RoundingMode.HALF_UP);
 
         Set<Long> enrolledCourseIds = enrollments.stream()
                 .map(e -> e.getCourse().getId())
                 .collect(Collectors.toSet());
 
-        List<Course> openCourses = courseRepository.findByStatusWithInstructor(CourseStatus.OPEN).stream()
-                .filter(c -> !enrolledCourseIds.contains(c.getId()))
-                .toList();
-
-        Map<Long, Long> openCourseCounts = new HashMap<>();
-        if (!openCourses.isEmpty()) {
-            List<Long> openIds = openCourses.stream().map(Course::getId).toList();
-            for (Object[] row : enrollmentRepository.countActiveByCourseIds(openIds, EnrollmentStatus.DROPPED)) {
-                openCourseCounts.put(((Number) row[0]).longValue(), ((Number) row[1]).longValue());
+        List<Object[]> openCourseRows = courseRepository.findByStatusWithInstructorAndActiveCount(
+                CourseStatus.OPEN,
+                EnrollmentStatus.DROPPED
+        );
+        List<CourseDto> availableCourses = new ArrayList<>(openCourseRows.size());
+        for (Object[] row : openCourseRows) {
+            Course course = (Course) row[0];
+            if (!enrolledCourseIds.contains(course.getId())) {
+                long activeCount = ((Number) row[1]).longValue();
+                availableCourses.add(CourseDto.from(course, activeCount));
             }
         }
-
-        List<CourseDto> availableCourses = openCourses.stream()
-                .map(c -> CourseDto.from(c, openCourseCounts.getOrDefault(c.getId(), 0L)))
-                .toList();
 
         List<EnrollmentDto> enrollmentDtos = enrollments.stream()
                 .map(EnrollmentDto::from)
@@ -141,67 +144,80 @@ public class DashboardService {
     }
 
     private DashboardStatsDto buildAdminStats() {
-        long totalStudents = studentRepository.count();
-        long totalCourses = courseRepository.count();
-        long openCourses = courseRepository.countByStatus(CourseStatus.OPEN);
-        long totalEnrollments = enrollmentRepository.count();
-
-        Double rawAvgGpa = studentRepository.findAverageGpa();
-        double averageGpa = rawAvgGpa == null
-                ? 0.0
-                : BigDecimal.valueOf(rawAvgGpa).setScale(2, RoundingMode.HALF_UP).doubleValue();
-
-        BigDecimal totalRevenue = scaleMoney(paymentRepository.sumAmountByStatus(PaymentStatus.PAID));
-        long totalPayments = paymentRepository.countByStatus(PaymentStatus.PAID);
-
         Map<String, Long> studentsByStatus = new LinkedHashMap<>();
         for (StudentStatus status : StudentStatus.values()) {
-            studentsByStatus.put(status.name(), studentRepository.countByStatus(status));
+            studentsByStatus.put(status.name(), 0L);
+        }
+
+        long totalStudents = 0L;
+        BigDecimal totalGpaSum = BigDecimal.ZERO;
+        long totalGpaCount = 0L;
+        for (Object[] row : studentRepository.summarizeByStatus()) {
+            StudentStatus status = (StudentStatus) row[0];
+            long count = ((Number) row[1]).longValue();
+            BigDecimal gpaSum = toBigDecimal(row[2]);
+            long gpaCount = ((Number) row[3]).longValue();
+            if (status != null) {
+                studentsByStatus.put(status.name(), count);
+            }
+            totalStudents += count;
+            if (gpaSum != null) {
+                totalGpaSum = totalGpaSum.add(gpaSum);
+            }
+            totalGpaCount += gpaCount;
         }
         long activeStudents = studentsByStatus.getOrDefault(StudentStatus.ACTIVE.name(), 0L);
+        double averageGpa = totalGpaCount == 0L
+                ? 0.0
+                : totalGpaSum.divide(BigDecimal.valueOf(totalGpaCount), 2, RoundingMode.HALF_UP).doubleValue();
 
-        Map<Long, Long> courseCounts = new HashMap<>();
-        for (Object[] row : enrollmentRepository.countActiveGroupedByCourse(EnrollmentStatus.DROPPED)) {
-            courseCounts.put(((Number) row[0]).longValue(), ((Number) row[1]).longValue());
+        BigDecimal totalRevenue = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+        long totalPayments = 0L;
+        List<Object[]> paymentSummary = paymentRepository.summarizeByStatus(PaymentStatus.PAID);
+        if (!paymentSummary.isEmpty()) {
+            Object[] row = paymentSummary.get(0);
+            totalRevenue = scaleMoney(toBigDecimal(row[0]));
+            totalPayments = ((Number) row[1]).longValue();
         }
 
-        List<Course> allCourses = courseRepository.findAll();
-        List<DashboardStatsDto.TopCourseDto> topCourses = allCourses.stream()
-                .map(c -> new DashboardStatsDto.TopCourseDto(
-                        c.getId(),
-                        c.getCourseCode(),
-                        c.getTitle(),
-                        c.getDepartment(),
-                        courseCounts.getOrDefault(c.getId(), 0L),
-                        c.getMaxCapacity()
-                ))
+        List<Object[]> courseRows = courseRepository.summarizeCourseEnrollments(EnrollmentStatus.DROPPED);
+        long totalCourses = courseRows.size();
+        long openCourses = 0L;
+        long totalEnrollments = 0L;
+        List<DashboardStatsDto.TopCourseDto> allCourseDtos = new ArrayList<>(courseRows.size());
+        for (Object[] row : courseRows) {
+            Long id = ((Number) row[0]).longValue();
+            String courseCode = (String) row[1];
+            String title = (String) row[2];
+            String department = (String) row[3];
+            Integer maxCapacity = (Integer) row[4];
+            CourseStatus status = (CourseStatus) row[5];
+            long activeEnrolled = ((Number) row[6]).longValue();
+            long totalCourseEnrollments = ((Number) row[7]).longValue();
+
+            if (status == CourseStatus.OPEN) {
+                openCourses++;
+            }
+            totalEnrollments += totalCourseEnrollments;
+            allCourseDtos.add(new DashboardStatsDto.TopCourseDto(
+                    id,
+                    courseCode,
+                    title,
+                    department,
+                    activeEnrolled,
+                    maxCapacity
+            ));
+        }
+
+        List<DashboardStatsDto.TopCourseDto> topCourses = allCourseDtos.stream()
                 .sorted(Comparator.comparingLong(DashboardStatsDto.TopCourseDto::enrolledCount).reversed()
                         .thenComparing(DashboardStatsDto.TopCourseDto::id))
                 .limit(5)
                 .toList();
 
-        List<Student> recent = studentRepository.findTop5ByOrderByCreatedAtDescIdDesc();
-        Map<Long, Long> recentStudentCounts = new HashMap<>();
-        if (!recent.isEmpty()) {
-            List<Long> recentIds = recent.stream().map(Student::getId).toList();
-            for (Object[] row : enrollmentRepository.countActiveByStudentIds(recentIds, EnrollmentStatus.DROPPED)) {
-                recentStudentCounts.put(((Number) row[0]).longValue(), ((Number) row[1]).longValue());
-            }
-        }
-
-        List<DashboardStatsDto.RecentStudentDto> recentStudents = recent.stream()
-                .map(s -> new DashboardStatsDto.RecentStudentDto(
-                        s.getId(),
-                        s.getStudentCode(),
-                        s.getFirstName(),
-                        s.getLastName(),
-                        s.getEmail(),
-                        s.getStatus(),
-                        s.getGpa(),
-                        s.getEnrollmentDate(),
-                        recentStudentCounts.getOrDefault(s.getId(), 0L)
-                ))
-                .toList();
+        List<DashboardStatsDto.RecentStudentDto> recentStudents = totalStudents == 0L
+                ? List.of()
+                : studentRepository.findRecentWithActiveEnrollmentCount(EnrollmentStatus.DROPPED, PageRequest.of(0, 5));
 
         return new DashboardStatsDto(
                 "ADMIN",
@@ -246,39 +262,48 @@ public class DashboardService {
             );
         }
 
-        List<Enrollment> myEnrollments = enrollmentRepository.findByCourseIdInWithDetails(courseIds);
-        List<Long> studentIds = myEnrollments.stream()
-                .map(e -> e.getStudent().getId())
-                .distinct()
-                .toList();
-        List<Student> myStudents = studentIds.isEmpty()
-                ? List.of()
-                : studentRepository.findByIdInOrderByCreatedAtDescIdDesc(studentIds);
-
-        for (Student s : myStudents) {
-            studentsByStatus.merge(s.getStatus().name(), 1L, Long::sum);
-        }
-        long activeStudents = studentsByStatus.getOrDefault(StudentStatus.ACTIVE.name(), 0L);
-
-        List<BigDecimal> gpas = myStudents.stream()
-                .map(Student::getGpa)
-                .filter(g -> g != null)
-                .toList();
-        double averageGpa = 0.0;
-        if (!gpas.isEmpty()) {
-            BigDecimal sum = gpas.stream().reduce(BigDecimal.ZERO, BigDecimal::add);
-            averageGpa = sum.divide(BigDecimal.valueOf(gpas.size()), 2, RoundingMode.HALF_UP).doubleValue();
-        }
-
-        long openCourses = myCourses.stream().filter(c -> c.getStatus() == CourseStatus.OPEN).count();
-        BigDecimal totalRevenue = scaleMoney(paymentRepository.sumAmountByStatusAndCourseIdIn(PaymentStatus.PAID, courseIds));
-        long totalPayments = paymentRepository.countByStatusAndCourseIdIn(PaymentStatus.PAID, courseIds);
-
+        List<Enrollment> myEnrollments = enrollmentRepository.findByCourseIdInWithStudent(courseIds);
+        Map<Long, Student> distinctStudentsById = new LinkedHashMap<>();
         Map<Long, Long> courseCounts = new HashMap<>();
+        Map<Long, Long> studentCounts = new HashMap<>();
+
         for (Enrollment e : myEnrollments) {
+            Student student = e.getStudent();
+            distinctStudentsById.putIfAbsent(student.getId(), student);
             if (e.getStatus() != EnrollmentStatus.DROPPED) {
                 courseCounts.merge(e.getCourse().getId(), 1L, Long::sum);
+                studentCounts.merge(student.getId(), 1L, Long::sum);
             }
+        }
+
+        List<Student> myStudents = distinctStudentsById.values().stream()
+                .sorted(Comparator.comparing(Student::getCreatedAt, Comparator.nullsLast(Comparator.reverseOrder()))
+                        .thenComparing(Student::getId, Comparator.reverseOrder()))
+                .toList();
+
+        BigDecimal gpaSum = BigDecimal.ZERO;
+        long gpaCount = 0L;
+        for (Student s : myStudents) {
+            studentsByStatus.merge(s.getStatus().name(), 1L, Long::sum);
+            if (s.getGpa() != null) {
+                gpaSum = gpaSum.add(s.getGpa());
+                gpaCount++;
+            }
+        }
+        long activeStudents = studentsByStatus.getOrDefault(StudentStatus.ACTIVE.name(), 0L);
+        double averageGpa = gpaCount == 0L
+                ? 0.0
+                : gpaSum.divide(BigDecimal.valueOf(gpaCount), 2, RoundingMode.HALF_UP).doubleValue();
+
+        long openCourses = myCourses.stream().filter(c -> c.getStatus() == CourseStatus.OPEN).count();
+
+        BigDecimal totalRevenue = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+        long totalPayments = 0L;
+        List<Object[]> paymentSummary = paymentRepository.summarizeByStatusAndCourseIdIn(PaymentStatus.PAID, courseIds);
+        if (!paymentSummary.isEmpty()) {
+            Object[] row = paymentSummary.get(0);
+            totalRevenue = scaleMoney(toBigDecimal(row[0]));
+            totalPayments = ((Number) row[1]).longValue();
         }
 
         List<DashboardStatsDto.TopCourseDto> topCourses = myCourses.stream()
@@ -294,13 +319,6 @@ public class DashboardService {
                         .thenComparing(DashboardStatsDto.TopCourseDto::id))
                 .limit(5)
                 .toList();
-
-        Map<Long, Long> studentCounts = new HashMap<>();
-        for (Enrollment e : myEnrollments) {
-            if (e.getStatus() != EnrollmentStatus.DROPPED) {
-                studentCounts.merge(e.getStudent().getId(), 1L, Long::sum);
-            }
-        }
 
         List<DashboardStatsDto.RecentStudentDto> recentStudents = myStudents.stream()
                 .limit(5)
@@ -331,6 +349,19 @@ public class DashboardService {
                 topCourses,
                 recentStudents
         );
+    }
+
+    private BigDecimal toBigDecimal(Object value) {
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof BigDecimal bd) {
+            return bd;
+        }
+        if (value instanceof Number num) {
+            return BigDecimal.valueOf(num.doubleValue());
+        }
+        return new BigDecimal(value.toString());
     }
 
     private BigDecimal scaleMoney(BigDecimal value) {

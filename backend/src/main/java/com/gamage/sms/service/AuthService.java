@@ -82,6 +82,15 @@ public class AuthService {
     }
 
     @Transactional(readOnly = true)
+    public UserDto getCurrentUser(Authentication authentication) {
+        if (authentication != null && authentication.getPrincipal() instanceof CustomUserPrincipal principal) {
+            return UserDto.from(principal.getUser());
+        }
+        String email = authentication != null ? authentication.getName() : null;
+        return getCurrentUser(email);
+    }
+
+    @Transactional(readOnly = true)
     public UserDto getCurrentUser(String email) {
         User user = userRepository.findByEmailIgnoreCase(email)
                 .orElseThrow(() -> new ResourceNotFoundException("Authenticated user not found"));

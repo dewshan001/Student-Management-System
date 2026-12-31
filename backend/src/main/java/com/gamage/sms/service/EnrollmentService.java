@@ -59,21 +59,23 @@ public class EnrollmentService {
                 enrollments = enrollmentRepository.findAllWithDetails();
             }
         } else if (currentUser.getRole() == Role.INSTRUCTOR) {
-            List<Long> instructorCourseIds = currentUserService.getInstructorCourseIds(currentUser);
-            if (instructorCourseIds.isEmpty()) {
-                return List.of();
-            }
-            if (courseId != null) {
-                if (!instructorCourseIds.contains(courseId)) {
-                    return List.of();
-                }
-                enrollments = studentId != null
-                        ? enrollmentRepository.findByStudentIdAndCourseIdWithDetails(studentId, courseId)
-                        : enrollmentRepository.findByCourseIdWithDetails(courseId);
+            String fullName = currentUser.getFullName() != null ? currentUser.getFullName().trim() : "";
+            if (studentId != null && courseId != null) {
+                enrollments = enrollmentRepository.findByInstructorAndStudentIdAndCourseIdWithDetails(
+                        currentUser.getId(), fullName, studentId, courseId
+                );
+            } else if (studentId != null) {
+                enrollments = enrollmentRepository.findByInstructorAndStudentIdWithDetails(
+                        currentUser.getId(), fullName, studentId
+                );
+            } else if (courseId != null) {
+                enrollments = enrollmentRepository.findByInstructorAndCourseIdWithDetails(
+                        currentUser.getId(), fullName, courseId
+                );
             } else {
-                enrollments = studentId != null
-                        ? enrollmentRepository.findByStudentIdAndCourseIdInWithDetails(studentId, instructorCourseIds)
-                        : enrollmentRepository.findByCourseIdInWithDetails(instructorCourseIds);
+                enrollments = enrollmentRepository.findByInstructorWithDetails(
+                        currentUser.getId(), fullName
+                );
             }
         } else {
             Student self = currentUserService.resolveOrCreateStudentForUser(currentUser);
@@ -104,7 +106,14 @@ public class EnrollmentService {
             throw new AccessDeniedException("Instructors can only enroll students into their own courses");
         }
 
-        if (enrollmentRepository.existsByStudentIdAndCourseId(student.getId(), course.getId())) {
+        List<Object[]> occupancyRows = enrollmentRepository.checkEnrollmentAndCourseOccupancy(
+                student.getId(), course.getId(), EnrollmentStatus.DROPPED
+        );
+        Object[] occupancy = occupancyRows.get(0);
+        boolean alreadyEnrolled = ((Number) occupancy[0]).longValue() > 0L;
+        long currentEnrolled = ((Number) occupancy[1]).longValue();
+
+        if (alreadyEnrolled) {
             throw new ConflictException("Student '" + student.getStudentCode() + "' is already enrolled in course '" + course.getCourseCode() + "'");
         }
 
@@ -113,11 +122,8 @@ public class EnrollmentService {
         }
 
         EnrollmentStatus targetStatus = request.status() != null ? request.status() : EnrollmentStatus.ENROLLED;
-        if (targetStatus != EnrollmentStatus.DROPPED) {
-            long currentEnrolled = enrollmentRepository.countByCourseIdAndStatusNot(course.getId(), EnrollmentStatus.DROPPED);
-            if (currentEnrolled >= course.getMaxCapacity()) {
-                throw new BadRequestException("Course '" + course.getCourseCode() + "' has reached its maximum capacity of " + course.getMaxCapacity());
-            }
+        if (targetStatus != EnrollmentStatus.DROPPED && currentEnrolled >= course.getMaxCapacity()) {
+            throw new BadRequestException("Course '" + course.getCourseCode() + "' has reached its maximum capacity of " + course.getMaxCapacity());
         }
 
         Enrollment enrollment = new Enrollment(
