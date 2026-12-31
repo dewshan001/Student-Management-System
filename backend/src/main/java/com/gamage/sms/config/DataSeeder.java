@@ -122,13 +122,32 @@ public class DataSeeder implements CommandLineRunner {
     private List<Course> seedCourses(User demoInstructorUser) {
         if (courseRepository.count() > 0) {
             List<Course> existing = courseRepository.findAll();
-            if (demoInstructorUser != null) {
-                for (Course c : existing) {
-                    if (("CS101".equalsIgnoreCase(c.getCourseCode()) || "SE301".equalsIgnoreCase(c.getCourseCode()))
-                            && c.getInstructorUser() == null) {
-                        c.setInstructorUser(demoInstructorUser);
-                        courseRepository.save(c);
+            boolean shouldBackfillFees = paymentRepository.count() == 0;
+            Map<String, BigDecimal> demoFees = Map.of(
+                    "CS101", new BigDecimal("250.00"),
+                    "CS204", new BigDecimal("320.00"),
+                    "SE301", new BigDecimal("350.00"),
+                    "DS210", new BigDecimal("280.00"),
+                    "AI405", new BigDecimal("400.00"),
+                    "BM102", new BigDecimal("200.00")
+            );
+            for (Course c : existing) {
+                boolean changed = false;
+                if (demoInstructorUser != null
+                        && ("CS101".equalsIgnoreCase(c.getCourseCode()) || "SE301".equalsIgnoreCase(c.getCourseCode()))
+                        && c.getInstructorUser() == null) {
+                    c.setInstructorUser(demoInstructorUser);
+                    changed = true;
+                }
+                if (shouldBackfillFees && demoFees.containsKey(c.getCourseCode())) {
+                    BigDecimal targetFee = demoFees.get(c.getCourseCode());
+                    if (c.getFee() == null || c.getFee().compareTo(Course.DEFAULT_FEE) == 0) {
+                        c.setFee(targetFee);
+                        changed = true;
                     }
+                }
+                if (changed) {
+                    courseRepository.save(c);
                 }
             }
             return existing;
@@ -159,7 +178,13 @@ public class DataSeeder implements CommandLineRunner {
     }
 
     private void seedEnrollmentsAndPayments(List<Student> students, List<Course> courses) {
-        if (enrollmentRepository.count() > 0 || students.isEmpty() || courses.isEmpty()) {
+        if (students.isEmpty() || courses.isEmpty()) {
+            return;
+        }
+        if (enrollmentRepository.count() > 0) {
+            if (paymentRepository.count() == 0) {
+                backfillSeedPayments();
+            }
             return;
         }
         Map<String, Student> studentByCode = students.stream()
@@ -215,6 +240,39 @@ public class DataSeeder implements CommandLineRunner {
         if (!enrollments.isEmpty()) {
             enrollmentRepository.saveAll(enrollments);
             log.info("Seeded {} sample payments and {} sample enrollments", paymentsCreated, enrollments.size());
+        }
+    }
+
+    private void backfillSeedPayments() {
+        List<Enrollment> existingEnrollments = enrollmentRepository.findAllWithDetails();
+        int counter = 1;
+        int backfilled = 0;
+        for (Enrollment enrollment : existingEnrollments) {
+            if (enrollment.getPayment() != null) {
+                continue;
+            }
+            Student student = enrollment.getStudent();
+            Course course = enrollment.getCourse();
+            String ref = String.format("PAY-2026-MIG%04d", counter++);
+            Payment payment = new Payment();
+            payment.setStudent(student);
+            payment.setCourse(course);
+            payment.setAmount(course.getFee() != null ? course.getFee() : Course.DEFAULT_FEE);
+            payment.setCurrency("USD");
+            payment.setPaymentMethod(PaymentMethod.CARD);
+            payment.setCardLast4("4242");
+            payment.setCardHolderName(student.getFirstName() + " " + student.getLastName());
+            payment.setTransactionReference(ref);
+            payment.setStatus(PaymentStatus.PAID);
+            Payment savedPayment = paymentRepository.save(payment);
+
+            enrollment.setPayment(savedPayment);
+            enrollment.setPaymentStatus(EnrollmentPaymentStatus.PAID);
+            enrollmentRepository.save(enrollment);
+            backfilled++;
+        }
+        if (backfilled > 0) {
+            log.info("Backfilled {} payments for existing enrollments", backfilled);
         }
     }
 

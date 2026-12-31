@@ -40,7 +40,7 @@ public class Enrollment {
     private Payment payment;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "payment_status", nullable = false, length = 20)
+    @Column(name = "payment_status", nullable = false, length = 20, columnDefinition = "varchar(20) default 'PAID'")
     private EnrollmentPaymentStatus paymentStatus = EnrollmentPaymentStatus.PAID;
 
     public Enrollment() {

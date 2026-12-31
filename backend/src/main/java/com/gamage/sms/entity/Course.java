@@ -44,7 +44,7 @@ public class Course {
     @Column(name = "max_capacity", nullable = false)
     private Integer maxCapacity;
 
-    @Column(name = "fee", nullable = false, precision = 10, scale = 2)
+    @Column(name = "fee", nullable = false, precision = 10, scale = 2, columnDefinition = "numeric(10,2) default 250.00")
     private BigDecimal fee = DEFAULT_FEE;
 
     @Enumerated(EnumType.STRING)
