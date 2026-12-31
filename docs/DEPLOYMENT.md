@@ -18,9 +18,9 @@ This guide provides step-by-step instructions to deploy the **Student Management
 ### 1.2 Initialize Schema & Seed Data
 1. In the Supabase Dashboard, open **SQL Editor** from the left sidebar.
 2. Open [`database/schema.sql`](../database/schema.sql) from this repository, copy its contents into a new query tab, and click **Run**.
-   - This idempotently creates the `users`, `students`, `courses`, `payments`, and `enrollments` tables, constraints, indexes, foreign keys, and `updated_at` triggers.
+   - This idempotently creates the 4 core tables (`users`, `students`, `courses`, and `enrollments`), constraints, indexes, foreign keys, and `updated_at` triggers.
 3. *(Optional)* To pre-populate sample data directly via SQL, copy [`database/seed.sql`](../database/seed.sql) into a new SQL Editor tab and click **Run**.
-   - Alternatively, leave `APP_SEED_ENABLED=true` on the Spring Boot backend so the idempotent `DataSeeder` automatically seeds the 3 demo accounts, 8 students, 6 courses (with fees), 12 paid payments, and 12 enrollments on first startup if the tables are empty.
+   - Alternatively, leave `APP_SEED_ENABLED=true` on the Spring Boot backend so the idempotent `DataSeeder` automatically seeds the 3 demo accounts, 8 students, 6 courses, and 12 enrollments on first startup if the tables are empty.
 
 ### 1.3 Connection String: Direct vs. Session Pooler (Important for Render / IPv4 Hosts)
 
@@ -64,7 +64,7 @@ This repository contains a ready-to-use [`render.yaml`](../render.yaml) Blueprin
    - `DB_URL`: Your Supabase **Session Pooler** JDBC URL (`jdbc:postgresql://aws-0-<region>.pooler.supabase.com:5432/postgres?sslmode=require&prepareThreshold=0`)
    - `DB_USERNAME`: `postgres.<your-project-ref>`
    - `DB_PASSWORD`: Your Supabase database password
-   - `CORS_ALLOWED_ORIGINS`: Temporarily set to `http://localhost:3000` (you will add your Vercel URL in Step 3.3)
+   - `CORS_ALLOWED_ORIGINS`: Temporarily set to `http://localhost:3000` (you will add your Vercel URL in Step 3.2)
 5. Confirm `JWT_SECRET` is generated (must be at least 32 characters / 256 bits for HS256).
 6. Click **Apply** to build the Docker image and start the service.
 7. Once deployed, verify health at:
@@ -146,10 +146,10 @@ Run through every check below after both frontend and backend deployments go liv
   - [ ] Create, search, filter, edit, and delete a test student on `/students`.
   - [ ] Create, edit, and view roster on `/courses`.
   - [ ] Enroll a student in an `OPEN` course, update grade/status, and verify duplicate enrollment returns `409 Conflict`.
-- [ ] **RBAC & Paid Enrollment Verification**:
-  - [ ] Log in as **Student** (`student@sms.edu` / `Student@123`) -> verify `/dashboard` shows only personal courses, GPA, credits, available open courses, and receipts (no Students/Users nav links), pay & enroll in an open course via **Pay & Enroll**, and confirm `/students` and `/users` are restricted.
+- [ ] **RBAC & Student Self-Enrollment Verification**:
+  - [ ] Log in as **Student** (`student@sms.edu` / `Student@123`) -> verify `/dashboard` shows only personal courses, GPA, credits, and available open courses (no Students/Users nav links), enroll directly in an open course via **Enroll** (`POST /api/enrollments/self-enroll`), and confirm `/students` and `/users` are restricted.
   - [ ] Log in as **Instructor** (`instructor@sms.edu` / `Instructor@123`) -> verify `/dashboard`, **My Students** (`/students`), and **My Courses** (`/courses`) show only courses taught by the instructor and students enrolled in those courses.
-  - [ ] Log in as **Admin** (`admin@sms.edu` / `Admin@123`) -> verify full visibility across all students, courses (with fee & instructor assignment), payments/revenue (`/payments`), and user roles (`/users`).
+  - [ ] Log in as **Admin** (`admin@sms.edu` / `Admin@123`) -> verify full visibility across all students, courses (with instructor assignment), enrollments (`/enrollments`), and user roles (`/users`).
 - [ ] **Postman Smoke Test**: Duplicate the Postman environment, update `base_url` to `https://<backend-domain>/api`, and run the full collection (`postman/Student_Management_System.postman_collection.json`) via Collection Runner.
 
 ---
