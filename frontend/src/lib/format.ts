@@ -38,6 +38,14 @@ export const ENROLLMENT_STATUSES: EnrollmentStatus[] = [
 
 export const USER_ROLES: UserRole[] = ["ADMIN", "INSTRUCTOR", "STUDENT"];
 
+export function getLocalTodayDate(): string {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
 export function formatDate(value?: string | null): string {
   if (!value) return "—";
   const parsed = new Date(value.includes("T") ? value : `${value}T00:00:00`);

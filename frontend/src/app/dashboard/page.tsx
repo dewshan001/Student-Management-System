@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ArrowUpRight,
@@ -41,17 +41,23 @@ function DashboardContent() {
   const [stats, setStats] = useState<DashboardStatsDto | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const requestIdRef = useRef(0);
 
   const fetchStats = useCallback(async () => {
+    const reqId = ++requestIdRef.current;
     setLoading(true);
     setError(null);
     try {
       const { data } = await api.get<DashboardStatsDto>("/dashboard/stats");
+      if (requestIdRef.current !== reqId) return;
       setStats(data);
     } catch (err) {
+      if (requestIdRef.current !== reqId) return;
       setError(extractApiError(err).message);
     } finally {
-      setLoading(false);
+      if (requestIdRef.current === reqId) {
+        setLoading(false);
+      }
     }
   }, []);
 

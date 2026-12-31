@@ -92,12 +92,20 @@ export function CourseFormModal({
     if (!form.semester.trim()) {
       errors.semester = "Semester is required (e.g. Fall 2026).";
     }
-    const creditsNum = Number(form.credits);
-    if (!Number.isInteger(creditsNum) || creditsNum < 1 || creditsNum > 12) {
+    const trimmedCredits = form.credits.trim();
+    const creditsNum = Number(trimmedCredits);
+    if (
+      trimmedCredits === "" ||
+      !Number.isInteger(creditsNum) ||
+      creditsNum < 1 ||
+      creditsNum > 12
+    ) {
       errors.credits = "Credits must be a whole number between 1 and 12.";
     }
-    const capacityNum = Number(form.maxCapacity);
+    const trimmedCapacity = form.maxCapacity.trim();
+    const capacityNum = Number(trimmedCapacity);
     if (
+      trimmedCapacity === "" ||
       !Number.isInteger(capacityNum) ||
       capacityNum < 1 ||
       capacityNum > 500
@@ -219,6 +227,7 @@ export function CourseFormModal({
             <input
               id="courseCode"
               type="text"
+              maxLength={30}
               placeholder="CS201"
               value={form.courseCode}
               onChange={(e) => setField("courseCode", e.target.value)}
@@ -265,6 +274,7 @@ export function CourseFormModal({
             <input
               id="courseTitle"
               type="text"
+              maxLength={150}
               placeholder="Data Structures and Algorithms"
               value={form.title}
               onChange={(e) => setField("title", e.target.value)}
@@ -285,6 +295,7 @@ export function CourseFormModal({
             <input
               id="department"
               type="text"
+              maxLength={100}
               placeholder="Computer Science"
               value={form.department}
               onChange={(e) => setField("department", e.target.value)}
@@ -305,6 +316,7 @@ export function CourseFormModal({
             <input
               id="instructorName"
               type="text"
+              maxLength={120}
               placeholder="Dr. Nimal Fernando"
               value={form.instructorName}
               onChange={(e) => setField("instructorName", e.target.value)}
@@ -327,6 +339,7 @@ export function CourseFormModal({
             <input
               id="semester"
               type="text"
+              maxLength={40}
               placeholder="Fall 2026"
               value={form.semester}
               onChange={(e) => setField("semester", e.target.value)}

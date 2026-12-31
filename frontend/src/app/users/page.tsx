@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Loader2, RefreshCw, Search, ShieldCheck, Users } from "lucide-react";
 import api, { extractApiError } from "@/lib/api";
 import { formatDate, getInitials, USER_ROLES } from "@/lib/format";
@@ -23,19 +23,25 @@ function UsersManagementContent() {
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState<"ALL" | UserRole>("ALL");
-  const [busyRoleId, setBusyRoleId] = useState<number | null>(null);
-  const [busyStatusId, setBusyStatusId] = useState<number | null>(null);
+  const [busyRoleIds, setBusyRoleIds] = useState<Record<number, boolean>>({});
+  const [busyStatusIds, setBusyStatusIds] = useState<Record<number, boolean>>({});
+  const requestIdRef = useRef(0);
 
   const fetchUsers = useCallback(async () => {
+    const reqId = ++requestIdRef.current;
     setLoading(true);
     setError(null);
     try {
       const { data } = await api.get<UserDto[]>("/users");
+      if (requestIdRef.current !== reqId) return;
       setUsers(data);
     } catch (err) {
+      if (requestIdRef.current !== reqId) return;
       setError(extractApiError(err).message);
     } finally {
-      setLoading(false);
+      if (requestIdRef.current === reqId) {
+        setLoading(false);
+      }
     }
   }, []);
 
@@ -57,7 +63,7 @@ function UsersManagementContent() {
 
   const handleRoleChange = async (target: UserDto, nextRole: UserRole) => {
     if (target.role === nextRole) return;
-    setBusyRoleId(target.id);
+    setBusyRoleIds((prev) => ({ ...prev, [target.id]: true }));
     try {
       const { data } = await api.patch<UserDto>(`/users/${target.id}/role`, {
         role: nextRole,
@@ -72,13 +78,17 @@ function UsersManagementContent() {
     } catch (err) {
       toast.error("Role update failed", extractApiError(err).message);
     } finally {
-      setBusyRoleId(null);
+      setBusyRoleIds((prev) => {
+        const next = { ...prev };
+        delete next[target.id];
+        return next;
+      });
     }
   };
 
   const handleToggleStatus = async (target: UserDto) => {
     const nextActive = !target.active;
-    setBusyStatusId(target.id);
+    setBusyStatusIds((prev) => ({ ...prev, [target.id]: true }));
     try {
       const { data } = await api.patch<UserDto>(`/users/${target.id}/status`, {
         active: nextActive,
@@ -93,7 +103,11 @@ function UsersManagementContent() {
     } catch (err) {
       toast.error("Status update failed", extractApiError(err).message);
     } finally {
-      setBusyStatusId(null);
+      setBusyStatusIds((prev) => {
+        const next = { ...prev };
+        delete next[target.id];
+        return next;
+      });
     }
   };
 
@@ -219,8 +233,8 @@ function UsersManagementContent() {
               <tbody className="divide-y divide-slate-100">
                 {filteredUsers.map((item) => {
                   const isSelf = currentUser?.id === item.id;
-                  const roleBusy = busyRoleId === item.id;
-                  const statusBusy = busyStatusId === item.id;
+                  const roleBusy = Boolean(busyRoleIds[item.id]);
+                  const statusBusy = Boolean(busyStatusIds[item.id]);
 
                   return (
                     <tr

@@ -9,6 +9,25 @@ export const AUTH_USER_KEY = "sms_auth_user";
 export const AUTH_UNAUTHORIZED_EVENT = "sms:unauthorized";
 
 const AUTH_PATHS = ["/login", "/register"];
+const PUBLIC_AUTH_ENDPOINTS = ["/auth/login", "/auth/register"];
+
+function isPublicAuthEndpoint(url?: string): boolean {
+  if (!url) return false;
+  return PUBLIC_AUTH_ENDPOINTS.some((endpoint) => url.includes(endpoint));
+}
+
+function extractBearerToken(headers: unknown): string | null {
+  if (!headers || typeof headers !== "object") return null;
+  const headerMap = headers as Record<string, unknown> & {
+    get?: (name: string) => unknown;
+  };
+  const raw =
+    typeof headerMap.get === "function"
+      ? headerMap.get("Authorization")
+      : headerMap.Authorization ?? headerMap.authorization;
+  if (typeof raw !== "string") return null;
+  return raw.startsWith("Bearer ") ? raw.slice(7).trim() : null;
+}
 
 export function getStoredToken(): string | null {
   if (typeof window === "undefined") return null;
@@ -60,10 +79,12 @@ export const api = axios.create({
 
 api.interceptors.request.use(
   (config) => {
-    const token = getStoredToken();
-    if (token) {
-      config.headers = config.headers ?? {};
-      config.headers.Authorization = `Bearer ${token}`;
+    if (!isPublicAuthEndpoint(config.url)) {
+      const token = getStoredToken();
+      if (token) {
+        config.headers = config.headers ?? {};
+        config.headers.Authorization = `Bearer ${token}`;
+      }
     }
     return config;
   },
@@ -74,6 +95,16 @@ api.interceptors.response.use(
   (response) => response,
   (error: AxiosError<ApiErrorResponse>) => {
     if (error.response?.status === 401 && typeof window !== "undefined") {
+      if (isPublicAuthEndpoint(error.config?.url)) {
+        return Promise.reject(error);
+      }
+
+      const requestToken = extractBearerToken(error.config?.headers);
+      const currentToken = getStoredToken();
+      if (requestToken && currentToken && requestToken !== currentToken) {
+        return Promise.reject(error);
+      }
+
       const currentPath = window.location.pathname;
       const isOnAuthPage = AUTH_PATHS.some((path) =>
         currentPath.startsWith(path)

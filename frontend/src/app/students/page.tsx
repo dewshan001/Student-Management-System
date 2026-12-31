@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   BookOpen,
   Eye,
@@ -54,6 +54,7 @@ function StudentsContent() {
     null
   );
   const [deleting, setDeleting] = useState(false);
+  const requestIdRef = useRef(0);
 
   // Debounce search input
   useEffect(() => {
@@ -65,6 +66,7 @@ function StudentsContent() {
   }, [searchInput]);
 
   const fetchStudents = useCallback(async () => {
+    const reqId = ++requestIdRef.current;
     setLoading(true);
     setError(null);
     try {
@@ -80,11 +82,19 @@ function StudentsContent() {
       const res = await api.get<PageResponse<StudentDto>>("/students", {
         params,
       });
+      if (requestIdRef.current !== reqId) return;
+      if (res.data.content.length === 0 && page > 0 && res.data.totalPages > 0) {
+        setPage(Math.max(0, res.data.totalPages - 1));
+        return;
+      }
       setData(res.data);
     } catch (err) {
+      if (requestIdRef.current !== reqId) return;
       setError(extractApiError(err).message);
     } finally {
-      setLoading(false);
+      if (requestIdRef.current === reqId) {
+        setLoading(false);
+      }
     }
   }, [page, debouncedSearch, statusFilter]);
 

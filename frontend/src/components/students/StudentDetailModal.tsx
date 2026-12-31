@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   BookOpen,
   Calendar,
@@ -67,9 +67,11 @@ export function StudentDetailModal({
     null
   );
   const [droppingId, setDroppingId] = useState<number | null>(null);
+  const requestIdRef = useRef(0);
 
   const loadData = useCallback(async () => {
     if (!studentId) return;
+    const reqId = ++requestIdRef.current;
     setLoading(true);
     setError(null);
     setEnrollError(null);
@@ -83,6 +85,8 @@ export function StudentDetailModal({
             })
           : Promise.resolve(null),
       ]);
+
+      if (requestIdRef.current !== reqId) return;
 
       const studentData = studentRes.data;
       setDetail(studentData);
@@ -103,17 +107,22 @@ export function StudentDetailModal({
         setOpenCourses(coursesRes.data.content ?? []);
       }
     } catch (err) {
+      if (requestIdRef.current !== reqId) return;
       setError(extractApiError(err).message);
     } finally {
-      setLoading(false);
+      if (requestIdRef.current === reqId) {
+        setLoading(false);
+      }
     }
   }, [studentId, canManageEnrollments]);
 
   useEffect(() => {
     if (studentId) {
       setSelectedCourseId("");
+      setDetail(null);
       void loadData();
     } else {
+      requestIdRef.current += 1;
       setDetail(null);
     }
   }, [studentId, loadData]);
@@ -154,7 +163,7 @@ export function StudentDetailModal({
     setSavingEnrollmentId(enrollmentId);
     try {
       await api.put<EnrollmentDto>(`/enrollments/${enrollmentId}`, {
-        grade: draft.grade || null,
+        grade: draft.grade,
         status: draft.status,
       });
       toast.success("Enrollment updated", "Grade and status have been saved.");
@@ -244,7 +253,7 @@ export function StudentDetailModal({
                 Enrolled Courses
               </p>
               <p className="mt-1.5 font-display text-xl font-bold text-indigo-700">
-                {detail.enrollments?.length ?? detail.enrolledCoursesCount}
+                {detail.enrolledCoursesCount}
               </p>
             </div>
           </div>
@@ -393,7 +402,7 @@ export function StudentDetailModal({
                               setDrafts((prev) => ({
                                 ...prev,
                                 [enrollment.id]: {
-                                  ...draft,
+                                  ...(prev[enrollment.id] ?? draft),
                                   grade: e.target.value,
                                 },
                               }))
@@ -414,7 +423,7 @@ export function StudentDetailModal({
                               setDrafts((prev) => ({
                                 ...prev,
                                 [enrollment.id]: {
-                                  ...draft,
+                                  ...(prev[enrollment.id] ?? draft),
                                   status: e.target.value as EnrollmentStatus,
                                 },
                               }))

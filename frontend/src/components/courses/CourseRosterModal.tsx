@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   Building2,
   Calendar,
@@ -56,13 +56,16 @@ export function CourseRosterModal({
   >({});
   const [savingId, setSavingId] = useState<number | null>(null);
   const [removingId, setRemovingId] = useState<number | null>(null);
+  const requestIdRef = useRef(0);
 
   const loadRoster = useCallback(async () => {
     if (!courseId) return;
+    const reqId = ++requestIdRef.current;
     setLoading(true);
     setError(null);
     try {
       const { data } = await api.get<CourseDetailDto>(`/courses/${courseId}`);
+      if (requestIdRef.current !== reqId) return;
       setCourse(data);
       const nextDrafts: Record<
         number,
@@ -76,16 +79,21 @@ export function CourseRosterModal({
       }
       setDrafts(nextDrafts);
     } catch (err) {
+      if (requestIdRef.current !== reqId) return;
       setError(extractApiError(err).message);
     } finally {
-      setLoading(false);
+      if (requestIdRef.current === reqId) {
+        setLoading(false);
+      }
     }
   }, [courseId]);
 
   useEffect(() => {
     if (courseId) {
+      setCourse(null);
       void loadRoster();
     } else {
+      requestIdRef.current += 1;
       setCourse(null);
     }
   }, [courseId, loadRoster]);
@@ -96,7 +104,7 @@ export function CourseRosterModal({
     setSavingId(enrollmentId);
     try {
       await api.put<EnrollmentDto>(`/enrollments/${enrollmentId}`, {
-        grade: draft.grade || null,
+        grade: draft.grade,
         status: draft.status,
       });
       toast.success("Roster updated", "Student grade and status saved.");
@@ -263,7 +271,7 @@ export function CourseRosterModal({
                               setDrafts((prev) => ({
                                 ...prev,
                                 [enrollment.id]: {
-                                  ...draft,
+                                  ...(prev[enrollment.id] ?? draft),
                                   grade: e.target.value,
                                 },
                               }))
@@ -284,7 +292,7 @@ export function CourseRosterModal({
                               setDrafts((prev) => ({
                                 ...prev,
                                 [enrollment.id]: {
-                                  ...draft,
+                                  ...(prev[enrollment.id] ?? draft),
                                   status: e.target.value as EnrollmentStatus,
                                 },
                               }))

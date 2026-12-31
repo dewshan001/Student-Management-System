@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 import api, { extractApiError } from "@/lib/api";
-import { isValidEmail, STUDENT_STATUSES } from "@/lib/format";
+import { getLocalTodayDate, isValidEmail, STUDENT_STATUSES } from "@/lib/format";
 import { useToast } from "@/context/ToastContext";
 import { Modal } from "@/components/ui/Modal";
 import type { StudentDto, StudentPayload, StudentStatus } from "@/types/api";
@@ -28,7 +28,10 @@ interface StudentFormState {
   gpa: string;
 }
 
-const getInitialState = (student: StudentDto | null): StudentFormState => ({
+const getInitialState = (
+  student: StudentDto | null,
+  includeTodayDefault = false
+): StudentFormState => ({
   studentCode: student?.studentCode ?? "",
   firstName: student?.firstName ?? "",
   lastName: student?.lastName ?? "",
@@ -37,7 +40,7 @@ const getInitialState = (student: StudentDto | null): StudentFormState => ({
   dateOfBirth: student?.dateOfBirth ?? "",
   address: student?.address ?? "",
   enrollmentDate:
-    student?.enrollmentDate ?? new Date().toISOString().slice(0, 10),
+    student?.enrollmentDate ?? (includeTodayDefault ? getLocalTodayDate() : ""),
   status: student?.status ?? "ACTIVE",
   gpa:
     student?.gpa !== null && student?.gpa !== undefined
@@ -62,7 +65,7 @@ export function StudentFormModal({
 
   useEffect(() => {
     if (open) {
-      setForm(getInitialState(student));
+      setForm(getInitialState(student, true));
       setFieldErrors({});
       setFormError(null);
     }
@@ -97,10 +100,13 @@ export function StudentFormModal({
     } else if (!isValidEmail(form.email)) {
       errors.email = "Enter a valid email address.";
     }
-    if (form.gpa.trim() !== "") {
-      const numericGpa = Number(form.gpa);
+    const trimmedGpa = form.gpa.trim();
+    if (trimmedGpa !== "") {
+      const numericGpa = Number(trimmedGpa);
       if (Number.isNaN(numericGpa) || numericGpa < 0 || numericGpa > 4) {
         errors.gpa = "GPA must be a number between 0.00 and 4.00.";
+      } else if (!/^\d(\.\d{1,2})?$/.test(trimmedGpa)) {
+        errors.gpa = "GPA must have at most 2 decimal places.";
       }
     }
     return errors;
@@ -122,11 +128,11 @@ export function StudentFormModal({
       lastName: form.lastName.trim(),
       email: form.email.trim(),
       phone: form.phone.trim() || null,
-      dateOfBirth: form.dateOfBirth || null,
+      dateOfBirth: form.dateOfBirth.trim() || null,
       address: form.address.trim() || null,
-      enrollmentDate: form.enrollmentDate || null,
+      enrollmentDate: form.enrollmentDate.trim() || null,
       status: form.status,
-      gpa: form.gpa.trim() !== "" ? Number(form.gpa) : null,
+      gpa: form.gpa.trim() !== "" ? Number(form.gpa.trim()) : null,
     };
 
     setSubmitting(true);
@@ -218,6 +224,7 @@ export function StudentFormModal({
             <input
               id="studentCode"
               type="text"
+              maxLength={30}
               placeholder="STU-2026-015"
               value={form.studentCode}
               onChange={(e) => setField("studentCode", e.target.value)}
@@ -264,6 +271,7 @@ export function StudentFormModal({
             <input
               id="firstName"
               type="text"
+              maxLength={80}
               placeholder="Amal"
               value={form.firstName}
               onChange={(e) => setField("firstName", e.target.value)}
@@ -284,6 +292,7 @@ export function StudentFormModal({
             <input
               id="lastName"
               type="text"
+              maxLength={80}
               placeholder="Silva"
               value={form.lastName}
               onChange={(e) => setField("lastName", e.target.value)}
@@ -304,6 +313,7 @@ export function StudentFormModal({
             <input
               id="email"
               type="email"
+              maxLength={160}
               placeholder="amal.silva@student.edu"
               value={form.email}
               onChange={(e) => setField("email", e.target.value)}
@@ -324,6 +334,7 @@ export function StudentFormModal({
             <input
               id="phone"
               type="tel"
+              maxLength={30}
               placeholder="+94 77 123 4567"
               value={form.phone}
               onChange={(e) => setField("phone", e.target.value)}
@@ -409,6 +420,7 @@ export function StudentFormModal({
             <input
               id="address"
               type="text"
+              maxLength={255}
               placeholder="42 Galle Road, Colombo"
               value={form.address}
               onChange={(e) => setField("address", e.target.value)}

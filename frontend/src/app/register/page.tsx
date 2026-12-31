@@ -87,8 +87,10 @@ export default function RegisterPage() {
 
     if (!password) {
       errors.password = "Password is required.";
-    } else if (password.length < 8) {
-      errors.password = "Password must be at least 8 characters long.";
+    } else if (password.length < 6) {
+      errors.password = "Password must be at least 6 characters long.";
+    } else if (password.length > 100) {
+      errors.password = "Password must not exceed 100 characters.";
     }
 
     if (!confirmPassword) {
@@ -189,6 +191,7 @@ export default function RegisterPage() {
               <input
                 id="reg-fullName"
                 type="text"
+                maxLength={120}
                 autoComplete="name"
                 placeholder="Jane Doe"
                 value={fullName}
@@ -215,6 +218,7 @@ export default function RegisterPage() {
               <input
                 id="reg-email"
                 type="email"
+                maxLength={160}
                 autoComplete="email"
                 placeholder="jane@university.edu"
                 value={email}
@@ -243,8 +247,9 @@ export default function RegisterPage() {
                   <input
                     id="reg-password"
                     type={showPassword ? "text" : "password"}
+                    maxLength={100}
                     autoComplete="new-password"
-                    placeholder="Min. 8 characters"
+                    placeholder="Min. 6 characters"
                     value={password}
                     onChange={(e) => {
                       setPassword(e.target.value);
@@ -287,6 +292,7 @@ export default function RegisterPage() {
                   <input
                     id="reg-confirm"
                     type={showConfirm ? "text" : "password"}
+                    maxLength={100}
                     autoComplete="new-password"
                     placeholder="Re-enter password"
                     value={confirmPassword}

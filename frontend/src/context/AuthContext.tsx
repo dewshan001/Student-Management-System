@@ -6,6 +6,7 @@ import React, {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import { useRouter } from "next/navigation";
@@ -42,8 +43,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<UserDto | null>(null);
   const [token, setToken] = useState<string | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
+  const authEpochRef = useRef(0);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const verifySession = useCallback(async () => {
+    const epoch = ++authEpochRef.current;
     const storedToken = getStoredToken();
     if (!storedToken) {
       setUser(null);
@@ -60,15 +71,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     try {
       const { data } = await api.get<UserDto>("/auth/me");
+      if (!mountedRef.current || authEpochRef.current !== epoch) return;
       setUser(data);
       setToken(storedToken);
       setStoredAuth(storedToken, data);
     } catch {
-      clearStoredAuth();
+      if (!mountedRef.current || authEpochRef.current !== epoch) return;
+      if (getStoredToken() === storedToken) {
+        clearStoredAuth();
+      }
       setUser(null);
       setToken(null);
     } finally {
-      setLoading(false);
+      if (mountedRef.current && authEpochRef.current === epoch) {
+        setLoading(false);
+      }
     }
   }, []);
 
@@ -78,6 +95,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     const handleUnauthorized = () => {
+      authEpochRef.current += 1;
       setUser(null);
       setToken(null);
       setLoading(false);
@@ -91,24 +109,30 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const login = useCallback(async (payload: LoginRequest) => {
     const { data } = await api.post<AuthResponse>("/auth/login", payload);
+    authEpochRef.current += 1;
     setStoredAuth(data.token, data.user);
     setToken(data.token);
     setUser(data.user);
+    setLoading(false);
     return data;
   }, []);
 
   const register = useCallback(async (payload: RegisterRequest) => {
     const { data } = await api.post<AuthResponse>("/auth/register", payload);
+    authEpochRef.current += 1;
     setStoredAuth(data.token, data.user);
     setToken(data.token);
     setUser(data.user);
+    setLoading(false);
     return data;
   }, []);
 
   const logout = useCallback(() => {
+    authEpochRef.current += 1;
     clearStoredAuth();
     setUser(null);
     setToken(null);
+    setLoading(false);
     router.replace("/login");
   }, [router]);
 
