@@ -27,7 +27,7 @@ export function ProtectedRoute({
 
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#F8FAFC] p-6">
+      <div className="aurora-canvas flex min-h-screen items-center justify-center p-6">
         <div className="flex flex-col items-center gap-4 text-center">
           <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-600 text-white shadow-md">
             <GraduationCap className="h-6 w-6 animate-pulse" />
@@ -52,7 +52,7 @@ export function ProtectedRoute({
   if (allowedRoles && allowedRoles.length > 0 && !allowedRoles.includes(user.role)) {
     return (
       <div className="flex min-h-[60vh] items-center justify-center p-6">
-        <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-card">
+        <div className="glass-panel w-full max-w-md rounded-2xl p-8 text-center">
           <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-rose-50 text-rose-600 ring-1 ring-rose-100">
             <ShieldAlert className="h-7 w-7" />
           </div>

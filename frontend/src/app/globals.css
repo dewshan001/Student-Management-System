@@ -4,7 +4,7 @@
 
 @layer base {
   html {
-    background-color: #f8fafc;
+    background-color: #f4f7ff;
     color: #0f172a;
     scroll-behavior: smooth;
   }
@@ -12,6 +12,563 @@
   *:focus-visible {
     outline: 2px solid #4f46e5;
     outline-offset: 2px;
+  }
+}
+
+/* ============================================================================
+   Glassmorphism & Atmospheric Aurora Design System (60fps GPU-Optimized)
+   - Static multi-stop radial-gradient aurora glows (zero animated blur-3xl cost).
+   - backdrop-filter strictly capped at blur(12px) saturate(150%) on chrome &
+     hero dark surfaces only — zero nested backdrop-filter layers.
+   - Luminous specular translucent panels/cards for dense grids & tables.
+   - Pure-CSS compositor-only reveal animations (transform / opacity).
+   ============================================================================ */
+@layer components {
+  /* Luminous multi-stop static aurora canvas behind glass surfaces */
+  .aurora-canvas {
+    position: relative;
+    background:
+      radial-gradient(64rem 38rem at 6% -6%, rgba(99, 102, 241, 0.17), rgba(99, 102, 241, 0.05) 36%, transparent 64%),
+      radial-gradient(54rem 36rem at 94% 4%, rgba(14, 165, 233, 0.16), rgba(56, 189, 248, 0.04) 38%, transparent 62%),
+      radial-gradient(48rem 34rem at 78% 96%, rgba(16, 185, 129, 0.11), transparent 60%),
+      radial-gradient(44rem 30rem at 12% 86%, rgba(168, 85, 247, 0.11), transparent 60%),
+      #f4f7ff;
+  }
+
+  /* Deep multi-stop static aurora hero (replaces animated blur-3xl orbs) */
+  .aurora-hero {
+    position: relative;
+    background:
+      radial-gradient(58rem 38rem at 10% 14%, rgba(99, 102, 241, 0.52), rgba(79, 70, 229, 0.18) 38%, transparent 64%),
+      radial-gradient(50rem 36rem at 88% 16%, rgba(14, 165, 233, 0.40), rgba(56, 189, 248, 0.12) 40%, transparent 62%),
+      radial-gradient(44rem 34rem at 76% 88%, rgba(16, 185, 129, 0.28), transparent 60%),
+      radial-gradient(40rem 30rem at 18% 90%, rgba(139, 92, 246, 0.34), transparent 62%),
+      linear-gradient(155deg, #0b1026 0%, #12183a 48%, #0f172a 100%);
+  }
+
+  /* Light frosted panel for dense grids/tables/forms — zero backdrop-filter cost */
+  .glass-panel {
+    background: rgba(255, 255, 255, 0.86);
+    border: 1px solid rgba(255, 255, 255, 0.92);
+    box-shadow:
+      0 10px 30px -12px rgba(15, 23, 42, 0.10),
+      0 2px 6px -2px rgba(79, 70, 229, 0.06),
+      inset 0 1px 0 rgba(255, 255, 255, 0.98),
+      inset 0 -1px 0 rgba(15, 23, 42, 0.04);
+  }
+
+  /* Interactive frosted card — lifts smoothly using GPU-only transform, zero nested blur */
+  .glass-card {
+    background: rgba(255, 255, 255, 0.86);
+    border: 1px solid rgba(255, 255, 255, 0.92);
+    box-shadow:
+      0 10px 28px -14px rgba(15, 23, 42, 0.12),
+      0 1px 3px rgba(15, 23, 42, 0.05),
+      inset 0 1px 0 rgba(255, 255, 255, 0.98),
+      inset 0 -1px 0 rgba(15, 23, 42, 0.04);
+    transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1),
+      border-color 200ms ease,
+      background-color 200ms ease;
+  }
+
+  .glass-card:hover {
+    transform: translateY(-3px);
+    background: rgba(255, 255, 255, 0.95);
+    border-color: rgba(99, 102, 241, 0.34);
+  }
+
+  /* Frosted topbar & sidebar chrome (capped at 12px blur) */
+  .glass-sidebar {
+    background: rgba(255, 255, 255, 0.82);
+    backdrop-filter: blur(12px) saturate(150%);
+    -webkit-backdrop-filter: blur(12px) saturate(150%);
+    border-right: 1px solid rgba(226, 232, 240, 0.85);
+    box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.8);
+  }
+
+  .glass-topbar {
+    background: rgba(255, 255, 255, 0.80);
+    backdrop-filter: blur(12px) saturate(150%);
+    -webkit-backdrop-filter: blur(12px) saturate(150%);
+    border-bottom: 1px solid rgba(226, 232, 240, 0.80);
+    box-shadow:
+      0 4px 20px -10px rgba(15, 23, 42, 0.08),
+      inset 0 -1px 0 rgba(255, 255, 255, 0.85);
+  }
+
+  /* Frosted modal surface (capped at 12px blur) */
+  .glass-modal {
+    background: rgba(255, 255, 255, 0.92);
+    backdrop-filter: blur(12px) saturate(150%);
+    -webkit-backdrop-filter: blur(12px) saturate(150%);
+    border: 1px solid rgba(255, 255, 255, 0.92);
+    box-shadow:
+      0 24px 64px -16px rgba(15, 23, 42, 0.28),
+      0 8px 20px -8px rgba(79, 70, 229, 0.14),
+      inset 0 1px 0 rgba(255, 255, 255, 0.98);
+  }
+
+  /* Dark frosted glass for hero & auth showcase surfaces (capped at 12px blur) */
+  .glass-dark {
+    background: rgba(255, 255, 255, 0.10);
+    backdrop-filter: blur(12px) saturate(150%);
+    -webkit-backdrop-filter: blur(12px) saturate(150%);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    box-shadow:
+      0 18px 48px -14px rgba(2, 6, 23, 0.55),
+      inset 0 1px 0 rgba(255, 255, 255, 0.34),
+      inset 0 -1px 0 rgba(255, 255, 255, 0.06);
+  }
+
+  .glass-dark-strong {
+    background: rgba(15, 23, 42, 0.62);
+    backdrop-filter: blur(12px) saturate(150%);
+    -webkit-backdrop-filter: blur(12px) saturate(150%);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    box-shadow:
+      0 24px 60px -16px rgba(2, 6, 23, 0.65),
+      inset 0 1px 0 rgba(255, 255, 255, 0.30),
+      inset 0 -1px 0 rgba(255, 255, 255, 0.06);
+  }
+
+  /* Subtle glossy specular sheen on hero buttons/cards */
+  .glass-sweep {
+    position: relative;
+    overflow: hidden;
+  }
+
+  .glass-sweep::after {
+    content: "";
+    position: absolute;
+    inset: -20% -60%;
+    background: linear-gradient(
+      115deg,
+      transparent 38%,
+      rgba(255, 255, 255, 0.24) 49%,
+      transparent 60%
+    );
+    transform: translateX(-120%);
+    pointer-events: none;
+  }
+
+  .glass-sweep:hover::after {
+    animation: sheen-glide 0.85s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  /* Tactile button press feel */
+  .btn-modern {
+    transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1),
+      background-color 180ms ease,
+      border-color 180ms ease,
+      color 180ms ease,
+      box-shadow 180ms ease;
+  }
+
+  .btn-modern:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+
+  /* ==========================================================================
+     Cinematic Dark-Obsidian Homepage Effects (60fps GPU-Only)
+     ========================================================================== */
+
+  /* Static deep obsidian-to-midnight ambient mesh (zero animated blur orbs) */
+  .home-obsidian {
+    background-color: #060918;
+    background-image:
+      radial-gradient(64rem 38rem at 50% -8%, rgba(79, 70, 229, 0.28), rgba(79, 70, 229, 0.06) 44%, transparent 72%),
+      radial-gradient(46rem 30rem at 86% 24%, rgba(14, 165, 233, 0.16), transparent 64%),
+      radial-gradient(42rem 28rem at 14% 32%, rgba(16, 185, 129, 0.12), transparent 62%),
+      radial-gradient(52rem 34rem at 50% 96%, rgba(99, 102, 241, 0.18), transparent 68%);
+  }
+
+  /* Floating dark-glass capsule navbar (capped at 12px blur, zero nested blur) */
+  .capsule-nav {
+    background: rgba(9, 13, 30, 0.72);
+    backdrop-filter: blur(12px) saturate(160%);
+    -webkit-backdrop-filter: blur(12px) saturate(160%);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    box-shadow:
+      0 18px 44px -16px rgba(2, 6, 23, 0.82),
+      0 2px 10px -2px rgba(79, 70, 229, 0.22),
+      inset 0 1px 0 rgba(255, 255, 255, 0.18),
+      inset 0 -1px 0 rgba(255, 255, 255, 0.04);
+  }
+
+  /* Kinetic display headline mask + GPU-only upward line reveal (SSR-visible) */
+  .kinetic-mask {
+    display: block;
+    overflow: hidden;
+    padding-bottom: 0.08em;
+    margin-bottom: -0.08em;
+  }
+
+  .kinetic-line {
+    display: inline-block;
+    animation: kinetic-line-rise 560ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    will-change: transform;
+  }
+
+  .kinetic-line-delay-1 {
+    display: inline-block;
+    animation: kinetic-line-rise 560ms cubic-bezier(0.16, 1, 0.3, 1) 80ms both;
+    will-change: transform;
+  }
+
+  .kinetic-line-delay-2 {
+    display: inline-block;
+    animation: kinetic-line-rise 560ms cubic-bezier(0.16, 1, 0.3, 1) 160ms both;
+    will-change: transform;
+  }
+
+  /* Iridescent indigo -> cyan -> emerald hero accent shimmer */
+  .text-shimmer {
+    background-image: linear-gradient(
+      105deg,
+      #a5b4fc 0%,
+      #38bdf8 26%,
+      #6ee7b7 50%,
+      #818cf8 74%,
+      #a5b4fc 100%
+    );
+    background-size: 220% auto;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    animation: text-shimmer-glide 7.5s linear infinite;
+  }
+
+  /* Dark frosted card with cursor-tracked radial spotlight & crisp hairline rim */
+  .spotlight-card {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    background: linear-gradient(
+      180deg,
+      rgba(15, 23, 42, 0.80) 0%,
+      rgba(8, 12, 28, 0.90) 100%
+    );
+    border: 1px solid rgba(148, 163, 184, 0.16);
+    box-shadow:
+      0 20px 50px -22px rgba(2, 6, 23, 0.88),
+      inset 0 1px 0 rgba(255, 255, 255, 0.12),
+      inset 0 -1px 0 rgba(255, 255, 255, 0.03);
+    transition:
+      transform 240ms cubic-bezier(0.16, 1, 0.3, 1),
+      border-color 220ms ease,
+      box-shadow 240ms ease;
+  }
+
+  .spotlight-card > * {
+    position: relative;
+    z-index: 1;
+  }
+
+  .spotlight-card::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0;
+    background: radial-gradient(
+      420px circle at var(--mx, 50%) var(--my, 50%),
+      rgba(99, 102, 241, 0.22),
+      rgba(56, 189, 248, 0.10) 40%,
+      transparent 72%
+    );
+    transition: opacity 220ms ease;
+    z-index: 0;
+  }
+
+  .spotlight-card::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1px;
+    pointer-events: none;
+    opacity: 0;
+    background: radial-gradient(
+      280px circle at var(--mx, 50%) var(--my, 50%),
+      rgba(165, 180, 252, 0.68),
+      rgba(56, 189, 248, 0.34) 44%,
+      transparent 72%
+    );
+    -webkit-mask:
+      linear-gradient(#fff 0 0) content-box,
+      linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask:
+      linear-gradient(#fff 0 0) content-box,
+      linear-gradient(#fff 0 0);
+    mask-composite: exclude;
+    transition: opacity 220ms ease;
+    z-index: 2;
+  }
+
+  .spotlight-card:hover {
+    border-color: rgba(129, 140, 248, 0.38);
+    transform: translate3d(0, -2px, 0);
+  }
+
+  .spotlight-card:hover::before,
+  .spotlight-card:hover::after,
+  .spotlight-card:focus-within::before,
+  .spotlight-card:focus-within::after {
+    opacity: 1;
+  }
+
+  /* 60fps infinite horizontal CSS marquee ribbon (WCAG 2.2.2 pausable) */
+  .marquee-viewport {
+    position: relative;
+    overflow: hidden;
+    -webkit-mask-image: linear-gradient(
+      90deg,
+      transparent 0%,
+      #000 7%,
+      #000 93%,
+      transparent 100%
+    );
+    mask-image: linear-gradient(
+      90deg,
+      transparent 0%,
+      #000 7%,
+      #000 93%,
+      transparent 100%
+    );
+  }
+
+  .marquee-track {
+    display: flex;
+    width: max-content;
+    animation: marquee-scroll 34s linear infinite;
+    will-change: transform;
+  }
+
+  .marquee-viewport:hover .marquee-track,
+  .marquee-viewport:focus-within .marquee-track,
+  .marquee-track:hover,
+  .marquee-track.marquee-paused {
+    animation-play-state: paused;
+  }
+
+  /* Ambient conic glow ring for finale CTA portal */
+  .portal-glow {
+    position: relative;
+    isolation: isolate;
+    background:
+      radial-gradient(50rem 26rem at 50% 0%, rgba(99, 102, 241, 0.24), transparent 64%),
+      radial-gradient(36rem 22rem at 85% 100%, rgba(16, 185, 129, 0.16), transparent 64%),
+      radial-gradient(36rem 22rem at 15% 100%, rgba(56, 189, 248, 0.16), transparent 64%),
+      rgba(9, 13, 30, 0.90);
+    box-shadow:
+      0 32px 80px -24px rgba(2, 6, 23, 0.92),
+      0 0 0 1px rgba(148, 163, 184, 0.16),
+      inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  }
+
+  .portal-glow::before {
+    content: "";
+    position: absolute;
+    inset: -1px;
+    border-radius: inherit;
+    padding: 1.5px;
+    background: conic-gradient(
+      from var(--portal-angle, 0deg),
+      rgba(99, 102, 241, 0.78),
+      rgba(56, 189, 248, 0.68),
+      rgba(16, 185, 129, 0.60),
+      rgba(139, 92, 246, 0.44),
+      rgba(99, 102, 241, 0.78)
+    );
+    -webkit-mask:
+      linear-gradient(#fff 0 0) content-box,
+      linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask:
+      linear-gradient(#fff 0 0) content-box,
+      linear-gradient(#fff 0 0);
+    mask-composite: exclude;
+    pointer-events: none;
+    z-index: 1;
+    opacity: 0.78;
+    animation: portal-conic-spin 12s linear infinite;
+  }
+}
+
+@property --portal-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+
+@keyframes kinetic-line-rise {
+  from {
+    transform: translate3d(0, 105%, 0);
+  }
+  to {
+    transform: none;
+  }
+}
+
+@keyframes text-shimmer-glide {
+  0% {
+    background-position: 0% 50%;
+  }
+  100% {
+    background-position: 220% 50%;
+  }
+}
+
+@keyframes marquee-scroll {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+@keyframes portal-conic-spin {
+  to {
+    --portal-angle: 360deg;
+  }
+}
+
+/* Pure-CSS GPU compositor reveal (zero JS hydration block; default visible) */
+@keyframes reveal-up {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes sheen-glide {
+  0% {
+    transform: translateX(-120%);
+  }
+  100% {
+    transform: translateX(120%);
+  }
+}
+
+.animate-reveal {
+  animation: reveal-up 280ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-reveal-delay-1 {
+  animation: reveal-up 280ms cubic-bezier(0.16, 1, 0.3, 1) 60ms both;
+}
+
+.animate-reveal-delay-2 {
+  animation: reveal-up 280ms cubic-bezier(0.16, 1, 0.3, 1) 120ms both;
+}
+
+.animate-reveal-delay-3 {
+  animation: reveal-up 280ms cubic-bezier(0.16, 1, 0.3, 1) 180ms both;
+}
+
+/* Browser fallback when backdrop-filter is unsupported */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass-panel,
+  .glass-card,
+  .glass-sidebar,
+  .glass-topbar,
+  .glass-modal {
+    background: rgba(255, 255, 255, 0.96);
+  }
+
+  .glass-dark,
+  .glass-dark-strong,
+  .capsule-nav {
+    background: rgba(15, 23, 42, 0.95);
+  }
+}
+
+/* Accessibility: Reduced Transparency fallback (solid, high-contrast surfaces) */
+@media (prefers-reduced-transparency: reduce) {
+  .glass-panel,
+  .glass-card,
+  .glass-sidebar,
+  .glass-topbar,
+  .glass-modal {
+    background: #ffffff;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    border-color: #cbd5e1;
+  }
+
+  .glass-dark,
+  .glass-dark-strong,
+  .capsule-nav,
+  .spotlight-card,
+  .portal-glow {
+    background: #0f172a;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    border-color: #334155;
+  }
+}
+
+/* Accessibility: Tiered Reduced Motion (disable entrance motion & sweeps; default visible) */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .animate-reveal,
+  .animate-reveal-delay-1,
+  .animate-reveal-delay-2,
+  .animate-reveal-delay-3,
+  .kinetic-line,
+  .kinetic-line-delay-1,
+  .kinetic-line-delay-2,
+  .text-shimmer,
+  .portal-glow::before {
+    animation: none !important;
+    transform: none !important;
+  }
+
+  .glass-sweep::after {
+    display: none;
+  }
+
+  .glass-card {
+    transition: opacity 150ms ease, background-color 150ms ease, border-color 150ms ease;
+  }
+
+  .glass-card:hover,
+  .spotlight-card:hover {
+    transform: none;
+  }
+
+  .spotlight-card {
+    transition: border-color 150ms ease;
+  }
+
+  .marquee-viewport {
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+
+  .marquee-track {
+    animation: none !important;
+    transform: none !important;
+    flex-wrap: wrap;
+    width: auto;
+    justify-content: center;
+  }
+
+  .marquee-duplicate {
+    display: none !important;
+  }
+
+  .btn-modern:active:not(:disabled) {
+    transform: none;
   }
 }
 
@@ -26,10 +583,10 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
+  background: rgba(148, 163, 184, 0.55);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
+  background: rgba(100, 116, 139, 0.75);
 }

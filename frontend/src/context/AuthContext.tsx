@@ -10,6 +10,7 @@ import React, {
   useState,
 } from "react";
 import { useRouter } from "next/navigation";
+import axios from "axios";
 import api, {
   AUTH_UNAUTHORIZED_EVENT,
   clearStoredAuth,
@@ -37,6 +38,18 @@ interface AuthContextValue {
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
+
+function isSameUser(a: UserDto | null, b: UserDto): boolean {
+  if (!a) return false;
+  return (
+    a.id === b.id &&
+    a.fullName === b.fullName &&
+    a.email === b.email &&
+    a.role === b.role &&
+    a.active === b.active &&
+    a.createdAt === b.createdAt
+  );
+}
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
@@ -66,28 +79,42 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const cachedUser = getStoredUser();
     setToken(storedToken);
     if (cachedUser) {
+      // Optimistic hydration: render protected pages and fire page fetches immediately
+      // while validating /auth/me silently in the background.
       setUser(cachedUser);
+      setLoading(false);
     }
 
     try {
       const { data } = await api.get<UserDto>("/auth/me");
       if (!mountedRef.current || authEpochRef.current !== epoch) return;
-      setUser(data);
-      setToken(storedToken);
-      setStoredAuth(storedToken, data);
-    } catch {
-      if (!mountedRef.current || authEpochRef.current !== epoch) return;
-      if (getStoredToken() === storedToken) {
-        clearStoredAuth();
+      if (!isSameUser(cachedUser, data)) {
+        setUser(data);
+        setStoredAuth(storedToken, data);
       }
-      setUser(null);
-      setToken(null);
+      setToken(storedToken);
+    } catch (err) {
+      if (!mountedRef.current || authEpochRef.current !== epoch) return;
+      const status = axios.isAxiosError(err) ? err.response?.status : undefined;
+      if (status === 401 || !cachedUser) {
+        if (getStoredToken() === storedToken) {
+          clearStoredAuth();
+        }
+        setUser(null);
+        setToken(null);
+        if (status === 401 && typeof window !== "undefined") {
+          const path = window.location.pathname;
+          if (path !== "/" && !path.startsWith("/login") && !path.startsWith("/register")) {
+            router.replace("/login");
+          }
+        }
+      }
     } finally {
       if (mountedRef.current && authEpochRef.current === epoch) {
         setLoading(false);
       }
     }
-  }, []);
+  }, [router]);
 
   useEffect(() => {
     void verifySession();

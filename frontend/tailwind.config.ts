@@ -10,10 +10,15 @@ const config: Config = {
     extend: {
       fontFamily: {
         sans: ["var(--font-inter)", "system-ui", "sans-serif"],
-        display: ["var(--font-plus-jakarta)", "var(--font-inter)", "system-ui", "sans-serif"],
+        display: [
+          "var(--font-plus-jakarta)",
+          "var(--font-inter)",
+          "system-ui",
+          "sans-serif",
+        ],
       },
       colors: {
-        canvas: "#F8FAFC",
+        canvas: "#F4F7FF",
         brand: {
           50: "#EEF2FF",
           100: "#E0E7FF",
@@ -28,8 +33,11 @@ const config: Config = {
         },
       },
       boxShadow: {
-        card: "0 1px 2px 0 rgba(15, 23, 42, 0.04), 0 1px 3px 0 rgba(15, 23, 42, 0.06)",
-        "card-hover": "0 8px 20px -6px rgba(15, 23, 42, 0.08), 0 2px 6px -2px rgba(15, 23, 42, 0.04)",
+        card: "0 10px 28px -14px rgba(15, 23, 42, 0.12), 0 1px 3px rgba(15, 23, 42, 0.05)",
+        "card-hover":
+          "0 18px 36px -14px rgba(79, 70, 229, 0.18), 0 4px 12px -4px rgba(15, 23, 42, 0.08)",
+        glass:
+          "0 12px 36px -12px rgba(15, 23, 42, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.85)",
       },
       keyframes: {
         "fade-in": {
@@ -37,7 +45,7 @@ const config: Config = {
           "100%": { opacity: "1" },
         },
         "slide-up": {
-          "0%": { opacity: "0", transform: "translateY(8px) scale(0.98)" },
+          "0%": { opacity: "0", transform: "translateY(10px) scale(0.985)" },
           "100%": { opacity: "1", transform: "translateY(0) scale(1)" },
         },
         "toast-in": {
@@ -46,8 +54,8 @@ const config: Config = {
         },
       },
       animation: {
-        "fade-in": "fade-in 0.16s ease-out",
-        "slide-up": "slide-up 0.2s cubic-bezier(0.16, 1, 0.3, 1)",
+        "fade-in": "fade-in 0.18s ease-out",
+        "slide-up": "slide-up 0.24s cubic-bezier(0.16, 1, 0.3, 1)",
         "toast-in": "toast-in 0.22s cubic-bezier(0.16, 1, 0.3, 1)",
       },
     },

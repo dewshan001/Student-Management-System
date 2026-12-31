@@ -106,14 +106,14 @@ api.interceptors.response.use(
       }
 
       const currentPath = window.location.pathname;
-      const isOnAuthPage = AUTH_PATHS.some((path) =>
-        currentPath.startsWith(path)
-      );
+      const isPublicPage =
+        currentPath === "/" ||
+        AUTH_PATHS.some((path) => currentPath.startsWith(path));
 
       clearStoredAuth();
       window.dispatchEvent(new CustomEvent(AUTH_UNAUTHORIZED_EVENT));
 
-      if (!isOnAuthPage) {
+      if (!isPublicPage) {
         window.location.replace("/login");
       }
     }
