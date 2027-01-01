@@ -4,198 +4,423 @@
 
 @layer base {
   html {
-    background-color: #f4f7ff;
-    color: #0f172a;
+    background-color: #f6f3ec;
+    color: #0f1e3c;
     scroll-behavior: smooth;
   }
 
   html.dark {
-    background-color: #070b19;
-    color: #f1f5f9;
+    background-color: #070e1d;
+    color: #f5f2eb;
+  }
+
+  html.dark select option {
+    background-color: #0a152b;
+    color: #f5f2eb;
   }
 
   *:focus-visible {
-    outline: 2px solid #4f46e5;
+    outline: 2px solid #1d3a70;
     outline-offset: 2px;
   }
 
   .dark *:focus-visible {
-    outline-color: #818cf8;
+    outline-color: #dfb864;
   }
 }
 
 /* ============================================================================
-   Glassmorphism & Atmospheric Aurora Design System (60fps GPU-Optimized)
+   Apple Editorial Glass Design System (Warm Pearl-Ivory & Deep Academic Navy)
    - Full Light & Dark Mode support via Tailwind class strategy (`html.dark`).
-   - Static multi-stop radial-gradient aurora glows (zero animated blur-3xl cost).
-   - backdrop-filter strictly capped at blur(12px) saturate(150%) on chrome &
-     hero dark surfaces only — zero nested backdrop-filter layers.
-   - Luminous specular translucent panels/cards for dense grids & tables.
-   - Pure-CSS compositor-only reveal animations (transform / opacity).
+   - Four ingredients of believable Liquid Glass:
+       1. Frost: backdrop-filter blur + balanced saturation boost
+       2. Translucency: warm alabaster (light) / midnight navy (dark) alpha fill
+       3. Specular lit edge: bright top-left -> subtle hairline rim
+          + crisp inset top catchlight & bottom shade
+       4. Depth: warm layered ambient shadow + GPU-only hover lift (never animate
+          backdrop-filter radius on hover to stay locked at 60fps)
+   - Accessible reduced-transparency, reduced-motion, and @supports fallbacks.
    ============================================================================ */
 @layer components {
-  /* Luminous multi-stop static aurora canvas behind glass surfaces */
+  /* Warm Pearl-Ivory & Deep Midnight Navy atmospheric editorial canvas */
+  .liquid-canvas {
+    position: relative;
+    background:
+      radial-gradient(64rem 40rem at 8% -4%, rgba(29, 58, 112, 0.08), rgba(29, 58, 112, 0.025) 42%, transparent 68%),
+      radial-gradient(60rem 38rem at 92% 0%, rgba(197, 150, 57, 0.11), rgba(197, 150, 57, 0.03) 40%, transparent 66%),
+      radial-gradient(50rem 34rem at 84% 94%, rgba(30, 122, 86, 0.06), transparent 62%),
+      linear-gradient(180deg, #faf8f3 0%, #f6f3ec 54%, #f1ece1 100%);
+  }
+
+  .dark .liquid-canvas {
+    background:
+      radial-gradient(64rem 40rem at 8% -4%, rgba(40, 75, 140, 0.28), rgba(29, 58, 112, 0.08) 42%, transparent 68%),
+      radial-gradient(58rem 38rem at 92% 2%, rgba(212, 168, 83, 0.11), rgba(197, 150, 57, 0.03) 40%, transparent 64%),
+      radial-gradient(52rem 36rem at 82% 94%, rgba(15, 55, 82, 0.20), transparent 64%),
+      linear-gradient(180deg, #070e1d 0%, #0a1428 55%, #070e1d 100%);
+  }
+
+  /* Core Apple Liquid Glass surface */
+  .liquid-glass {
+    background: rgba(255, 253, 249, 0.76);
+    backdrop-filter: blur(20px) saturate(165%);
+    -webkit-backdrop-filter: blur(20px) saturate(165%);
+    border: 1px solid rgba(15, 30, 60, 0.09);
+    border-top-color: rgba(255, 255, 255, 0.96);
+    border-left-color: rgba(255, 253, 249, 0.88);
+    box-shadow:
+      0 12px 34px -14px rgba(15, 30, 60, 0.11),
+      0 2px 8px -2px rgba(15, 30, 60, 0.05),
+      inset 0 1px 0 rgba(255, 255, 255, 0.92),
+      inset 0 -1px 0 rgba(15, 30, 60, 0.05);
+  }
+
+  .dark .liquid-glass {
+    background: rgba(13, 24, 48, 0.68);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-top-color: rgba(255, 255, 255, 0.26);
+    border-left-color: rgba(255, 255, 255, 0.18);
+    box-shadow:
+      0 16px 40px -14px rgba(3, 7, 18, 0.74),
+      0 2px 10px -2px rgba(15, 30, 60, 0.30),
+      inset 0 1px 0 rgba(255, 255, 255, 0.18),
+      inset 0 -1px 0 rgba(3, 7, 18, 0.45);
+  }
+
+  /* Compact Liquid Glass pill / badge / floating chip */
+  .liquid-glass-pill {
+    background: rgba(255, 253, 249, 0.76);
+    backdrop-filter: blur(20px) saturate(165%);
+    -webkit-backdrop-filter: blur(20px) saturate(165%);
+    border-radius: 9999px;
+    border: 1px solid rgba(15, 30, 60, 0.09);
+    border-top-color: rgba(255, 255, 255, 0.96);
+    border-left-color: rgba(255, 253, 249, 0.88);
+    box-shadow:
+      0 6px 20px -8px rgba(15, 30, 60, 0.11),
+      0 1px 3px rgba(15, 30, 60, 0.05),
+      inset 0 1px 0 rgba(255, 255, 255, 0.92),
+      inset 0 -1px 0 rgba(15, 30, 60, 0.05);
+  }
+
+  .dark .liquid-glass-pill {
+    background: rgba(13, 24, 48, 0.68);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-top-color: rgba(255, 255, 255, 0.26);
+    border-left-color: rgba(255, 255, 255, 0.18);
+    box-shadow:
+      0 8px 24px -8px rgba(3, 7, 18, 0.70),
+      0 1px 3px rgba(3, 7, 18, 0.45),
+      inset 0 1px 0 rgba(255, 255, 255, 0.18),
+      inset 0 -1px 0 rgba(3, 7, 18, 0.45);
+  }
+
+  /* Interactive Liquid Glass card — smooth GPU-only lift, fixed blur radius */
+  .liquid-glass-card {
+    background: rgba(255, 253, 249, 0.76);
+    backdrop-filter: blur(20px) saturate(165%);
+    -webkit-backdrop-filter: blur(20px) saturate(165%);
+    border: 1px solid rgba(15, 30, 60, 0.09);
+    border-top-color: rgba(255, 255, 255, 0.96);
+    border-left-color: rgba(255, 253, 249, 0.88);
+    box-shadow:
+      0 12px 32px -14px rgba(15, 30, 60, 0.12),
+      0 2px 6px -1px rgba(15, 30, 60, 0.05),
+      inset 0 1px 0 rgba(255, 255, 255, 0.92),
+      inset 0 -1px 0 rgba(15, 30, 60, 0.05);
+    transition:
+      transform 240ms cubic-bezier(0.16, 1, 0.3, 1),
+      background-color 220ms ease,
+      border-color 220ms ease,
+      box-shadow 240ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .liquid-glass-card:hover {
+    transform: translate3d(0, -3px, 0);
+    background: rgba(255, 253, 249, 0.86);
+    border-color: rgba(29, 58, 112, 0.26);
+    border-top-color: rgba(255, 255, 255, 0.98);
+    box-shadow:
+      0 20px 44px -16px rgba(15, 30, 60, 0.16),
+      0 6px 16px -6px rgba(197, 150, 57, 0.10),
+      inset 0 1px 0 rgba(255, 255, 255, 0.96),
+      inset 0 -1px 0 rgba(15, 30, 60, 0.06);
+  }
+
+  .dark .liquid-glass-card {
+    background: rgba(13, 24, 48, 0.68);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-top-color: rgba(255, 255, 255, 0.26);
+    border-left-color: rgba(255, 255, 255, 0.18);
+    box-shadow:
+      0 16px 38px -14px rgba(3, 7, 18, 0.76),
+      0 2px 6px rgba(3, 7, 18, 0.45),
+      inset 0 1px 0 rgba(255, 255, 255, 0.18),
+      inset 0 -1px 0 rgba(3, 7, 18, 0.45);
+  }
+
+  .dark .liquid-glass-card:hover {
+    transform: translate3d(0, -3px, 0);
+    background: rgba(18, 32, 62, 0.78);
+    border-color: rgba(223, 184, 100, 0.34);
+    border-top-color: rgba(255, 255, 255, 0.32);
+    box-shadow:
+      0 24px 48px -16px rgba(3, 7, 18, 0.86),
+      0 6px 18px -6px rgba(223, 184, 100, 0.14),
+      inset 0 1px 0 rgba(255, 255, 255, 0.24),
+      inset 0 -1px 0 rgba(3, 7, 18, 0.48);
+  }
+
+  /* Larger Liquid Glass container panel for bento sections, tables & forms */
+  .liquid-glass-panel {
+    background: rgba(255, 253, 249, 0.76);
+    backdrop-filter: blur(20px) saturate(165%);
+    -webkit-backdrop-filter: blur(20px) saturate(165%);
+    border: 1px solid rgba(15, 30, 60, 0.09);
+    border-top-color: rgba(255, 255, 255, 0.96);
+    border-left-color: rgba(255, 253, 249, 0.88);
+    box-shadow:
+      0 14px 38px -16px rgba(15, 30, 60, 0.12),
+      0 2px 8px -2px rgba(15, 30, 60, 0.05),
+      inset 0 1px 0 rgba(255, 255, 255, 0.92),
+      inset 0 -1px 0 rgba(15, 30, 60, 0.05);
+  }
+
+  .dark .liquid-glass-panel {
+    background: rgba(13, 24, 48, 0.68);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-top-color: rgba(255, 255, 255, 0.26);
+    border-left-color: rgba(255, 255, 255, 0.18);
+    box-shadow:
+      0 18px 44px -16px rgba(3, 7, 18, 0.78),
+      0 2px 10px -2px rgba(15, 30, 60, 0.30),
+      inset 0 1px 0 rgba(255, 255, 255, 0.16),
+      inset 0 -1px 0 rgba(3, 7, 18, 0.45);
+  }
+
+  /* High-legibility Liquid Glass overlay for photography & campus hero cards */
+  .liquid-glass-photo {
+    background: rgba(255, 253, 249, 0.82);
+    backdrop-filter: blur(20px) saturate(165%);
+    -webkit-backdrop-filter: blur(20px) saturate(165%);
+    border: 1px solid rgba(15, 30, 60, 0.10);
+    border-top-color: rgba(255, 255, 255, 0.96);
+    border-left-color: rgba(255, 253, 249, 0.90);
+    box-shadow:
+      0 18px 44px -14px rgba(15, 30, 60, 0.24),
+      0 4px 12px -4px rgba(15, 30, 60, 0.12),
+      inset 0 1px 0 rgba(255, 255, 255, 0.94),
+      inset 0 -1px 0 rgba(15, 30, 60, 0.07);
+  }
+
+  .dark .liquid-glass-photo {
+    background: rgba(13, 24, 48, 0.70);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-top-color: rgba(255, 255, 255, 0.30);
+    border-left-color: rgba(255, 255, 255, 0.22);
+    box-shadow:
+      0 20px 48px -14px rgba(3, 7, 18, 0.80),
+      0 4px 14px -4px rgba(3, 7, 18, 0.50),
+      inset 0 1px 0 rgba(255, 255, 255, 0.22),
+      inset 0 -1px 0 rgba(3, 7, 18, 0.45);
+  }
+
+  /* Luminous static editorial backdrop behind app workspace surfaces */
   .aurora-canvas {
     position: relative;
     background:
-      radial-gradient(64rem 38rem at 6% -6%, rgba(99, 102, 241, 0.17), rgba(99, 102, 241, 0.05) 36%, transparent 64%),
-      radial-gradient(54rem 36rem at 94% 4%, rgba(14, 165, 233, 0.16), rgba(56, 189, 248, 0.04) 38%, transparent 62%),
-      radial-gradient(48rem 34rem at 78% 96%, rgba(16, 185, 129, 0.11), transparent 60%),
-      radial-gradient(44rem 30rem at 12% 86%, rgba(168, 85, 247, 0.11), transparent 60%),
-      #f4f7ff;
+      radial-gradient(64rem 38rem at 6% -6%, rgba(29, 58, 112, 0.08), rgba(29, 58, 112, 0.025) 40%, transparent 66%),
+      radial-gradient(56rem 36rem at 94% 2%, rgba(197, 150, 57, 0.11), rgba(197, 150, 57, 0.03) 38%, transparent 64%),
+      radial-gradient(48rem 34rem at 80% 96%, rgba(30, 122, 86, 0.06), transparent 60%),
+      #f6f3ec;
   }
 
   .dark .aurora-canvas {
     background:
-      radial-gradient(64rem 38rem at 6% -6%, rgba(79, 70, 229, 0.24), rgba(79, 70, 229, 0.06) 38%, transparent 66%),
-      radial-gradient(54rem 36rem at 94% 4%, rgba(14, 165, 233, 0.18), rgba(56, 189, 248, 0.04) 40%, transparent 64%),
-      radial-gradient(48rem 34rem at 78% 96%, rgba(16, 185, 129, 0.12), transparent 62%),
-      radial-gradient(44rem 30rem at 12% 86%, rgba(139, 92, 246, 0.14), transparent 62%),
-      #070b19;
+      radial-gradient(64rem 38rem at 6% -6%, rgba(40, 75, 140, 0.28), rgba(29, 58, 112, 0.08) 40%, transparent 66%),
+      radial-gradient(54rem 36rem at 94% 4%, rgba(212, 168, 83, 0.11), rgba(197, 150, 57, 0.03) 40%, transparent 64%),
+      radial-gradient(50rem 34rem at 78% 96%, rgba(15, 55, 82, 0.20), transparent 62%),
+      #070e1d;
   }
 
-  /* Deep multi-stop static aurora hero (replaces animated blur-3xl orbs) */
-  .aurora-hero {
-    position: relative;
-    background:
-      radial-gradient(58rem 38rem at 10% 14%, rgba(99, 102, 241, 0.52), rgba(79, 70, 229, 0.18) 38%, transparent 64%),
-      radial-gradient(50rem 36rem at 88% 16%, rgba(14, 165, 233, 0.40), rgba(56, 189, 248, 0.12) 40%, transparent 62%),
-      radial-gradient(44rem 34rem at 76% 88%, rgba(16, 185, 129, 0.28), transparent 60%),
-      radial-gradient(40rem 30rem at 18% 90%, rgba(139, 92, 246, 0.34), transparent 62%),
-      linear-gradient(155deg, #0b1026 0%, #12183a 48%, #0f172a 100%);
-  }
-
-  /* Frosted panel for dense grids/tables/forms — zero backdrop-filter cost */
+  /* Frosted panel for dense grids/tables/forms — zero nested blur cost */
   .glass-panel {
-    background: rgba(255, 255, 255, 0.86);
-    border: 1px solid rgba(255, 255, 255, 0.92);
+    background: rgba(255, 253, 249, 0.84);
+    border: 1px solid rgba(15, 30, 60, 0.09);
+    border-top-color: rgba(255, 255, 255, 0.96);
+    border-left-color: rgba(255, 253, 249, 0.88);
     box-shadow:
-      0 10px 30px -12px rgba(15, 23, 42, 0.10),
-      0 2px 6px -2px rgba(79, 70, 229, 0.06),
-      inset 0 1px 0 rgba(255, 255, 255, 0.98),
-      inset 0 -1px 0 rgba(15, 23, 42, 0.04);
+      0 12px 32px -14px rgba(15, 30, 60, 0.10),
+      0 2px 6px -2px rgba(15, 30, 60, 0.05),
+      inset 0 1px 0 rgba(255, 255, 255, 0.96),
+      inset 0 -1px 0 rgba(15, 30, 60, 0.05);
   }
 
   .dark .glass-panel {
-    background: rgba(15, 23, 42, 0.78);
-    border: 1px solid rgba(255, 255, 255, 0.10);
+    background: rgba(13, 24, 48, 0.76);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-top-color: rgba(255, 255, 255, 0.24);
     box-shadow:
-      0 14px 36px -14px rgba(2, 6, 23, 0.74),
-      0 2px 8px -2px rgba(99, 102, 241, 0.14),
-      inset 0 1px 0 rgba(255, 255, 255, 0.09),
-      inset 0 -1px 0 rgba(2, 6, 23, 0.35);
+      0 16px 38px -14px rgba(3, 7, 18, 0.76),
+      0 2px 8px -2px rgba(15, 30, 60, 0.28),
+      inset 0 1px 0 rgba(255, 255, 255, 0.14),
+      inset 0 -1px 0 rgba(3, 7, 18, 0.42);
   }
 
-  /* Interactive frosted card — lifts smoothly using GPU-only transform, zero nested blur */
+  /* Interactive frosted card — lifts smoothly using GPU-only transform */
   .glass-card {
-    background: rgba(255, 255, 255, 0.86);
-    border: 1px solid rgba(255, 255, 255, 0.92);
+    background: rgba(255, 253, 249, 0.84);
+    border: 1px solid rgba(15, 30, 60, 0.09);
+    border-top-color: rgba(255, 255, 255, 0.96);
+    border-left-color: rgba(255, 253, 249, 0.88);
     box-shadow:
-      0 10px 28px -14px rgba(15, 23, 42, 0.12),
-      0 1px 3px rgba(15, 23, 42, 0.05),
-      inset 0 1px 0 rgba(255, 255, 255, 0.98),
-      inset 0 -1px 0 rgba(15, 23, 42, 0.04);
-    transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1),
+      0 12px 30px -14px rgba(15, 30, 60, 0.11),
+      0 1px 3px rgba(15, 30, 60, 0.05),
+      inset 0 1px 0 rgba(255, 255, 255, 0.96),
+      inset 0 -1px 0 rgba(15, 30, 60, 0.05);
+    transition:
+      transform 220ms cubic-bezier(0.16, 1, 0.3, 1),
       border-color 200ms ease,
-      background-color 200ms ease;
+      background-color 200ms ease,
+      box-shadow 220ms ease;
   }
 
   .glass-card:hover {
-    transform: translateY(-3px);
-    background: rgba(255, 255, 255, 0.95);
-    border-color: rgba(99, 102, 241, 0.34);
+    transform: translate3d(0, -3px, 0);
+    background: rgba(255, 253, 249, 0.94);
+    border-color: rgba(29, 58, 112, 0.26);
+    border-top-color: rgba(255, 255, 255, 0.98);
+    box-shadow:
+      0 18px 38px -14px rgba(15, 30, 60, 0.15),
+      0 4px 12px -4px rgba(197, 150, 57, 0.10),
+      inset 0 1px 0 rgba(255, 255, 255, 0.98),
+      inset 0 -1px 0 rgba(15, 30, 60, 0.05);
   }
 
   .dark .glass-card {
-    background: rgba(15, 23, 42, 0.78);
-    border: 1px solid rgba(255, 255, 255, 0.10);
+    background: rgba(13, 24, 48, 0.76);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-top-color: rgba(255, 255, 255, 0.24);
     box-shadow:
-      0 14px 32px -14px rgba(2, 6, 23, 0.72),
-      0 1px 3px rgba(2, 6, 23, 0.45),
-      inset 0 1px 0 rgba(255, 255, 255, 0.09),
-      inset 0 -1px 0 rgba(2, 6, 23, 0.35);
+      0 16px 34px -14px rgba(3, 7, 18, 0.74),
+      0 1px 3px rgba(3, 7, 18, 0.45),
+      inset 0 1px 0 rgba(255, 255, 255, 0.14),
+      inset 0 -1px 0 rgba(3, 7, 18, 0.42);
   }
 
   .dark .glass-card:hover {
-    background: rgba(20, 30, 54, 0.88);
-    border-color: rgba(129, 140, 248, 0.40);
+    background: rgba(18, 32, 62, 0.86);
+    border-color: rgba(223, 184, 100, 0.34);
+    border-top-color: rgba(255, 255, 255, 0.30);
+    box-shadow:
+      0 22px 42px -14px rgba(3, 7, 18, 0.84),
+      0 4px 14px -4px rgba(223, 184, 100, 0.14),
+      inset 0 1px 0 rgba(255, 255, 255, 0.20),
+      inset 0 -1px 0 rgba(3, 7, 18, 0.44);
   }
 
-  /* Frosted topbar & sidebar chrome (capped at 12px blur) */
+  /* Frosted topbar & sidebar chrome */
   .glass-sidebar {
-    background: rgba(255, 255, 255, 0.82);
-    backdrop-filter: blur(12px) saturate(150%);
-    -webkit-backdrop-filter: blur(12px) saturate(150%);
-    border-right: 1px solid rgba(226, 232, 240, 0.85);
-    box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.8);
+    background: rgba(255, 253, 249, 0.78);
+    backdrop-filter: blur(20px) saturate(165%);
+    -webkit-backdrop-filter: blur(20px) saturate(165%);
+    border-right: 1px solid rgba(15, 30, 60, 0.09);
+    box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.90);
   }
 
   .dark .glass-sidebar {
-    background: rgba(10, 15, 32, 0.82);
-    border-right: 1px solid rgba(255, 255, 255, 0.10);
-    box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.06);
+    background: rgba(10, 21, 43, 0.76);
+    border-right: 1px solid rgba(255, 255, 255, 0.12);
+    box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.08);
   }
 
   .glass-topbar {
-    background: rgba(255, 255, 255, 0.80);
-    backdrop-filter: blur(12px) saturate(150%);
-    -webkit-backdrop-filter: blur(12px) saturate(150%);
-    border-bottom: 1px solid rgba(226, 232, 240, 0.80);
+    background: rgba(255, 253, 249, 0.76);
+    backdrop-filter: blur(20px) saturate(165%);
+    -webkit-backdrop-filter: blur(20px) saturate(165%);
+    border-bottom: 1px solid rgba(15, 30, 60, 0.09);
     box-shadow:
-      0 4px 20px -10px rgba(15, 23, 42, 0.08),
-      inset 0 -1px 0 rgba(255, 255, 255, 0.85);
+      0 6px 24px -10px rgba(15, 30, 60, 0.09),
+      inset 0 -1px 0 rgba(255, 255, 255, 0.90);
   }
 
   .dark .glass-topbar {
-    background: rgba(10, 15, 32, 0.78);
-    border-bottom: 1px solid rgba(255, 255, 255, 0.10);
+    background: rgba(10, 21, 43, 0.74);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
     box-shadow:
-      0 6px 24px -10px rgba(2, 6, 23, 0.72),
-      inset 0 -1px 0 rgba(255, 255, 255, 0.06);
+      0 8px 28px -10px rgba(3, 7, 18, 0.74),
+      inset 0 -1px 0 rgba(255, 255, 255, 0.08);
   }
 
-  /* Frosted modal surface (capped at 12px blur) */
+  /* Frosted modal surface */
   .glass-modal {
-    background: rgba(255, 255, 255, 0.92);
-    backdrop-filter: blur(12px) saturate(150%);
-    -webkit-backdrop-filter: blur(12px) saturate(150%);
-    border: 1px solid rgba(255, 255, 255, 0.92);
+    background: rgba(255, 253, 249, 0.88);
+    backdrop-filter: blur(20px) saturate(165%);
+    -webkit-backdrop-filter: blur(20px) saturate(165%);
+    border: 1px solid rgba(15, 30, 60, 0.11);
+    border-top-color: rgba(255, 255, 255, 0.98);
     box-shadow:
-      0 24px 64px -16px rgba(15, 23, 42, 0.28),
-      0 8px 20px -8px rgba(79, 70, 229, 0.14),
-      inset 0 1px 0 rgba(255, 255, 255, 0.98);
+      0 26px 68px -16px rgba(15, 30, 60, 0.28),
+      0 8px 22px -8px rgba(15, 30, 60, 0.12),
+      inset 0 1px 0 rgba(255, 255, 255, 0.96);
   }
 
   .dark .glass-modal {
-    background: rgba(15, 23, 42, 0.92);
-    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(13, 24, 48, 0.82);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-top-color: rgba(255, 255, 255, 0.26);
     box-shadow:
-      0 28px 68px -16px rgba(2, 6, 23, 0.86),
-      0 8px 24px -8px rgba(99, 102, 241, 0.22),
-      inset 0 1px 0 rgba(255, 255, 255, 0.10);
+      0 28px 72px -16px rgba(3, 7, 18, 0.88),
+      0 8px 24px -8px rgba(15, 30, 60, 0.36),
+      inset 0 1px 0 rgba(255, 255, 255, 0.16);
   }
 
-  /* Dark frosted glass for hero & auth showcase surfaces (capped at 12px blur) */
-  .glass-dark {
-    background: rgba(255, 255, 255, 0.10);
-    backdrop-filter: blur(12px) saturate(150%);
-    -webkit-backdrop-filter: blur(12px) saturate(150%);
-    border: 1px solid rgba(255, 255, 255, 0.22);
+  /* Reusable primary CTA button in Deep Academic Navy */
+  .btn-editorial-primary {
+    background: linear-gradient(180deg, #1b3566 0%, #0f1e3c 100%);
+    color: #fcfbf8;
+    border: 1px solid rgba(15, 30, 60, 0.92);
     box-shadow:
-      0 18px 48px -14px rgba(2, 6, 23, 0.55),
-      inset 0 1px 0 rgba(255, 255, 255, 0.34),
-      inset 0 -1px 0 rgba(255, 255, 255, 0.06);
+      0 10px 24px -10px rgba(15, 30, 60, 0.48),
+      0 2px 6px -2px rgba(15, 30, 60, 0.24),
+      inset 0 1px 0 rgba(255, 255, 255, 0.22);
+    transition:
+      transform 160ms cubic-bezier(0.16, 1, 0.3, 1),
+      background 180ms ease,
+      border-color 180ms ease,
+      box-shadow 180ms ease;
   }
 
-  .glass-dark-strong {
-    background: rgba(15, 23, 42, 0.62);
-    backdrop-filter: blur(12px) saturate(150%);
-    -webkit-backdrop-filter: blur(12px) saturate(150%);
-    border: 1px solid rgba(255, 255, 255, 0.22);
+  .btn-editorial-primary:hover:not(:disabled) {
+    background: linear-gradient(180deg, #21407a 0%, #1a315e 100%);
+    transform: translate3d(0, -1px, 0);
     box-shadow:
-      0 24px 60px -16px rgba(2, 6, 23, 0.65),
-      inset 0 1px 0 rgba(255, 255, 255, 0.30),
-      inset 0 -1px 0 rgba(255, 255, 255, 0.06);
+      0 14px 28px -10px rgba(15, 30, 60, 0.56),
+      0 4px 10px -4px rgba(15, 30, 60, 0.28),
+      inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  }
+
+  .btn-editorial-primary:active:not(:disabled) {
+    transform: scale(0.98);
+  }
+
+  .dark .btn-editorial-primary {
+    background: linear-gradient(180deg, #2e56a0 0%, #284b8c 100%);
+    color: #fcfbf8;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    box-shadow:
+      0 12px 28px -10px rgba(3, 7, 18, 0.72),
+      0 2px 8px -2px rgba(40, 75, 140, 0.40),
+      inset 0 1px 0 rgba(255, 255, 255, 0.26);
+  }
+
+  .dark .btn-editorial-primary:hover:not(:disabled) {
+    background: linear-gradient(180deg, #3c6bc0 0%, #345ea8 100%);
+    border-color: rgba(223, 184, 100, 0.38);
+    box-shadow:
+      0 16px 32px -10px rgba(3, 7, 18, 0.80),
+      0 4px 14px -4px rgba(52, 94, 168, 0.48),
+      inset 0 1px 0 rgba(255, 255, 255, 0.32);
   }
 
   /* Subtle glossy specular sheen on hero buttons/cards */
@@ -211,7 +436,7 @@
     background: linear-gradient(
       115deg,
       transparent 38%,
-      rgba(255, 255, 255, 0.24) 49%,
+      rgba(255, 253, 249, 0.26) 49%,
       transparent 60%
     );
     transform: translateX(-120%);
@@ -224,7 +449,8 @@
 
   /* Tactile button press feel */
   .btn-modern {
-    transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1),
+    transition:
+      transform 140ms cubic-bezier(0.16, 1, 0.3, 1),
       background-color 180ms ease,
       border-color 180ms ease,
       color 180ms ease,
@@ -237,320 +463,309 @@
 }
 
 /* ============================================================================
-   Dark Mode Readability Overrides for Light-Authored App Pages (.aurora-canvas)
-   Uses :where(.dark .aurora-canvas) so specificity stays equal to standard
-   Tailwind utilities — automatic high-contrast Dark Mode everywhere while
-   still allowing any explicit Tailwind `dark:*` utility to take precedence.
+   Dark Mode Readability Overrides for Light-Authored App Pages
+   Applies to both `.aurora-canvas` and `.liquid-canvas`.
+   Uses :where(...) so specificity stays equal to standard Tailwind utilities —
+   automatic high-contrast Dark Mode everywhere while allowing explicit
+   Tailwind `dark:*` utilities to take precedence.
    ============================================================================ */
 
-/* Slate text hierarchy */
-:where(.dark .aurora-canvas) .text-slate-900 {
-  color: #f1f5f9;
+/* Slate text hierarchy -> warm pearl ivory hierarchy */
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .text-slate-900 {
+  color: #f5f2eb;
 }
 
-:where(.dark .aurora-canvas) .text-slate-800 {
-  color: #e2e8f0;
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .text-slate-800 {
+  color: #ebe5d8;
 }
 
-:where(.dark .aurora-canvas) .text-slate-700 {
-  color: #cbd5e1;
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .text-slate-700 {
+  color: #d6d0c4;
 }
 
-:where(.dark .aurora-canvas) .text-slate-600 {
-  color: #94a3b8;
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .text-slate-600 {
+  color: #a8b3c7;
 }
 
-:where(.dark .aurora-canvas) .text-slate-500 {
-  color: #94a3b8;
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .text-slate-500 {
+  color: #9ba8be;
 }
 
-:where(.dark .aurora-canvas) .text-slate-400 {
-  color: #94a3b8;
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .text-slate-400 {
+  color: #8f9db5;
 }
 
 /* Semantic accent text inside dark surfaces */
-:where(.dark .aurora-canvas) .text-indigo-800,
-:where(.dark .aurora-canvas) .text-indigo-700,
-:where(.dark .aurora-canvas) .text-indigo-600 {
-  color: #a5b4fc;
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .text-indigo-800,
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .text-indigo-700,
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .text-indigo-600 {
+  color: #b3c5e5;
 }
 
-:where(.dark .aurora-canvas) .text-emerald-800,
-:where(.dark .aurora-canvas) .text-emerald-700,
-:where(.dark .aurora-canvas) .text-emerald-600 {
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .text-emerald-800,
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .text-emerald-700,
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .text-emerald-600 {
   color: #6ee7b7;
 }
 
-:where(.dark .aurora-canvas) .text-amber-800,
-:where(.dark .aurora-canvas) .text-amber-700,
-:where(.dark .aurora-canvas) .text-amber-600 {
-  color: #fcd34d;
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .text-amber-800,
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .text-amber-700,
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .text-amber-600 {
+  color: #dfb864;
 }
 
-:where(.dark .aurora-canvas) .text-rose-800,
-:where(.dark .aurora-canvas) .text-rose-700,
-:where(.dark .aurora-canvas) .text-rose-600 {
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .text-rose-800,
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .text-rose-700,
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .text-rose-600 {
   color: #fda4af;
 }
 
-:where(.dark .aurora-canvas) .text-sky-800,
-:where(.dark .aurora-canvas) .text-sky-700,
-:where(.dark .aurora-canvas) .text-sky-600 {
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .text-sky-800,
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .text-sky-700,
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .text-sky-600 {
   color: #7dd3fc;
 }
 
-:where(.dark .aurora-canvas) .text-violet-700,
-:where(.dark .aurora-canvas) .text-violet-600 {
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .text-violet-700,
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .text-violet-600 {
   color: #c4b5fd;
 }
 
-:where(.dark .aurora-canvas) .text-teal-700,
-:where(.dark .aurora-canvas) .text-teal-600 {
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .text-teal-700,
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .text-teal-600 {
   color: #5eead4;
 }
 
-:where(.dark .aurora-canvas) .text-cyan-700,
-:where(.dark .aurora-canvas) .text-cyan-600 {
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .text-cyan-700,
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .text-cyan-600 {
   color: #67e8f9;
 }
 
-/* Light card, table, and button surfaces -> dark frosted indigo-slate */
-:where(.dark .aurora-canvas) .bg-white,
-:where(.dark .aurora-canvas) .bg-white\/95,
-:where(.dark .aurora-canvas) .bg-white\/90,
-:where(.dark .aurora-canvas) .bg-white\/85,
-:where(.dark .aurora-canvas) .bg-white\/80,
-:where(.dark .aurora-canvas) .bg-white\/75,
-:where(.dark .aurora-canvas) .bg-white\/70,
-:where(.dark .aurora-canvas) .bg-white\/65,
-:where(.dark .aurora-canvas) .bg-white\/60 {
-  background-color: rgba(15, 23, 42, 0.78);
+/* Light card, table, and button surfaces -> midnight navy frosted glass */
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .bg-white,
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .bg-white\/95,
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .bg-white\/90,
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .bg-white\/85,
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .bg-white\/80,
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .bg-white\/75,
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .bg-white\/70,
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .bg-white\/65,
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .bg-white\/60 {
+  background-color: rgba(13, 24, 48, 0.78);
 }
 
-:where(.dark .aurora-canvas) .bg-slate-50,
-:where(.dark .aurora-canvas) .bg-slate-50\/90,
-:where(.dark .aurora-canvas) .bg-slate-50\/80,
-:where(.dark .aurora-canvas) .bg-slate-50\/70,
-:where(.dark .aurora-canvas) .bg-slate-50\/60,
-:where(.dark .aurora-canvas) .bg-slate-50\/50 {
-  background-color: rgba(30, 41, 59, 0.65);
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .bg-slate-50,
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .bg-slate-50\/90,
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .bg-slate-50\/80,
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .bg-slate-50\/70,
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .bg-slate-50\/60,
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .bg-slate-50\/50 {
+  background-color: rgba(18, 33, 64, 0.65);
 }
 
-:where(.dark .aurora-canvas) .bg-slate-100,
-:where(.dark .aurora-canvas) .bg-slate-100\/80 {
-  background-color: rgba(30, 41, 59, 0.80);
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .bg-slate-100,
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .bg-slate-100\/80 {
+  background-color: rgba(21, 43, 86, 0.74);
 }
 
-:where(.dark .aurora-canvas) .bg-slate-200,
-:where(.dark .aurora-canvas) .bg-slate-200\/70 {
-  background-color: rgba(51, 65, 85, 0.72);
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .bg-slate-200,
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .bg-slate-200\/70 {
+  background-color: rgba(29, 58, 112, 0.52);
 }
 
 /* Tinted semantic badges, KPI icon chips, and status banners */
-:where(.dark .aurora-canvas) .bg-indigo-50,
-:where(.dark .aurora-canvas) .bg-indigo-50\/75,
-:where(.dark .aurora-canvas) .bg-indigo-50\/80,
-:where(.dark .aurora-canvas) .bg-indigo-50\/90,
-:where(.dark .aurora-canvas) .bg-indigo-100 {
-  background-color: rgba(99, 102, 241, 0.16);
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .bg-indigo-50,
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .bg-indigo-50\/75,
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .bg-indigo-50\/80,
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .bg-indigo-50\/90,
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .bg-indigo-100 {
+  background-color: rgba(40, 75, 140, 0.24);
 }
 
-:where(.dark .aurora-canvas) .bg-emerald-50,
-:where(.dark .aurora-canvas) .bg-emerald-50\/75,
-:where(.dark .aurora-canvas) .bg-emerald-50\/90,
-:where(.dark .aurora-canvas) .bg-emerald-100 {
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .bg-emerald-50,
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .bg-emerald-50\/75,
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .bg-emerald-50\/90,
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .bg-emerald-100 {
   background-color: rgba(16, 185, 129, 0.16);
 }
 
-:where(.dark .aurora-canvas) .bg-amber-50,
-:where(.dark .aurora-canvas) .bg-amber-50\/75,
-:where(.dark .aurora-canvas) .bg-amber-50\/90,
-:where(.dark .aurora-canvas) .bg-amber-100 {
-  background-color: rgba(245, 158, 11, 0.16);
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .bg-amber-50,
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .bg-amber-50\/75,
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .bg-amber-50\/90,
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .bg-amber-100 {
+  background-color: rgba(197, 150, 57, 0.16);
 }
 
-:where(.dark .aurora-canvas) .bg-rose-50,
-:where(.dark .aurora-canvas) .bg-rose-50\/90,
-:where(.dark .aurora-canvas) .bg-rose-100 {
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .bg-rose-50,
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .bg-rose-50\/90,
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .bg-rose-100 {
   background-color: rgba(244, 63, 94, 0.16);
 }
 
-:where(.dark .aurora-canvas) .bg-sky-50,
-:where(.dark .aurora-canvas) .bg-sky-100 {
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .bg-sky-50,
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .bg-sky-100 {
   background-color: rgba(14, 165, 233, 0.16);
 }
 
-:where(.dark .aurora-canvas) .bg-violet-50,
-:where(.dark .aurora-canvas) .bg-violet-100 {
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .bg-violet-50,
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .bg-violet-100 {
   background-color: rgba(139, 92, 246, 0.16);
 }
 
-:where(.dark .aurora-canvas) .bg-teal-50,
-:where(.dark .aurora-canvas) .bg-teal-100 {
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .bg-teal-50,
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .bg-teal-100 {
   background-color: rgba(20, 184, 166, 0.16);
 }
 
-:where(.dark .aurora-canvas) .bg-cyan-50,
-:where(.dark .aurora-canvas) .bg-cyan-100 {
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .bg-cyan-50,
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .bg-cyan-100 {
   background-color: rgba(6, 182, 212, 0.16);
 }
 
 /* Borders & table dividers */
-:where(.dark .aurora-canvas) .border-slate-300,
-:where(.dark .aurora-canvas) .border-slate-200,
-:where(.dark .aurora-canvas) .border-slate-200\/90,
-:where(.dark .aurora-canvas) .border-slate-200\/80,
-:where(.dark .aurora-canvas) .border-slate-200\/70,
-:where(.dark .aurora-canvas) .border-slate-100,
-:where(.dark .aurora-canvas) .border-white\/80 {
-  border-color: rgba(148, 163, 184, 0.20);
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .border-slate-300,
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .border-slate-200,
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .border-slate-200\/90,
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .border-slate-200\/80,
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .border-slate-200\/70,
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .border-slate-100,
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .border-white\/80 {
+  border-color: rgba(255, 255, 255, 0.12);
 }
 
-:where(.dark .aurora-canvas) .border-indigo-200,
-:where(.dark .aurora-canvas) .border-indigo-200\/90,
-:where(.dark .aurora-canvas) .border-indigo-200\/75 {
-  border-color: rgba(129, 140, 248, 0.32);
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .border-indigo-200,
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .border-indigo-200\/90,
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .border-indigo-200\/75 {
+  border-color: rgba(179, 197, 229, 0.28);
 }
 
-:where(.dark .aurora-canvas) .border-emerald-200,
-:where(.dark .aurora-canvas) .border-emerald-200\/90 {
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .border-emerald-200,
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .border-emerald-200\/90 {
   border-color: rgba(52, 211, 153, 0.32);
 }
 
-:where(.dark .aurora-canvas) .border-amber-200,
-:where(.dark .aurora-canvas) .border-amber-200\/90 {
-  border-color: rgba(251, 191, 36, 0.32);
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .border-amber-200,
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .border-amber-200\/90 {
+  border-color: rgba(223, 184, 100, 0.32);
 }
 
-:where(.dark .aurora-canvas) .border-rose-200,
-:where(.dark .aurora-canvas) .border-rose-300 {
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .border-rose-200,
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .border-rose-300 {
   border-color: rgba(251, 113, 133, 0.38);
 }
 
-:where(.dark .aurora-canvas) .border-sky-200 {
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .border-sky-200 {
   border-color: rgba(56, 189, 248, 0.32);
 }
 
-:where(.dark .aurora-canvas) .divide-slate-100 > :not([hidden]) ~ :not([hidden]),
-:where(.dark .aurora-canvas) .divide-slate-200 > :not([hidden]) ~ :not([hidden]) {
-  border-color: rgba(148, 163, 184, 0.14);
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .divide-slate-100 > :not([hidden]) ~ :not([hidden]),
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .divide-slate-200 > :not([hidden]) ~ :not([hidden]) {
+  border-color: rgba(255, 255, 255, 0.10);
 }
 
 /* Ring colors for badges and KPI icon containers */
-:where(.dark .aurora-canvas) .ring-indigo-200,
-:where(.dark .aurora-canvas) .ring-indigo-100 {
-  --tw-ring-color: rgba(129, 140, 248, 0.32);
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .ring-indigo-200,
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .ring-indigo-100 {
+  --tw-ring-color: rgba(179, 197, 229, 0.30);
 }
 
-:where(.dark .aurora-canvas) .ring-emerald-200,
-:where(.dark .aurora-canvas) .ring-emerald-100 {
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .ring-emerald-200,
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .ring-emerald-100 {
   --tw-ring-color: rgba(52, 211, 153, 0.32);
 }
 
-:where(.dark .aurora-canvas) .ring-amber-200,
-:where(.dark .aurora-canvas) .ring-amber-100 {
-  --tw-ring-color: rgba(251, 191, 36, 0.32);
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .ring-amber-200,
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .ring-amber-100 {
+  --tw-ring-color: rgba(223, 184, 100, 0.32);
 }
 
-:where(.dark .aurora-canvas) .ring-rose-200,
-:where(.dark .aurora-canvas) .ring-rose-100 {
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .ring-rose-200,
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .ring-rose-100 {
   --tw-ring-color: rgba(251, 113, 133, 0.34);
 }
 
-:where(.dark .aurora-canvas) .ring-sky-200,
-:where(.dark .aurora-canvas) .ring-sky-100 {
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .ring-sky-200,
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .ring-sky-100 {
   --tw-ring-color: rgba(56, 189, 248, 0.32);
 }
 
-:where(.dark .aurora-canvas) .ring-violet-200,
-:where(.dark .aurora-canvas) .ring-violet-100 {
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .ring-violet-200,
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .ring-violet-100 {
   --tw-ring-color: rgba(167, 139, 250, 0.32);
 }
 
-:where(.dark .aurora-canvas) .ring-teal-200,
-:where(.dark .aurora-canvas) .ring-teal-100 {
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .ring-teal-200,
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .ring-teal-100 {
   --tw-ring-color: rgba(45, 212, 191, 0.32);
 }
 
-:where(.dark .aurora-canvas) .ring-cyan-200,
-:where(.dark .aurora-canvas) .ring-cyan-100 {
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .ring-cyan-200,
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .ring-cyan-100 {
   --tw-ring-color: rgba(34, 211, 238, 0.32);
 }
 
-:where(.dark .aurora-canvas) .ring-slate-200,
-:where(.dark .aurora-canvas) .ring-slate-100 {
-  --tw-ring-color: rgba(148, 163, 184, 0.24);
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .ring-slate-200,
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .ring-slate-100 {
+  --tw-ring-color: rgba(255, 255, 255, 0.16);
 }
 
 /* Hover transitions inside dark app pages */
-:where(.dark .aurora-canvas) .hover\:bg-slate-50:hover,
-:where(.dark .aurora-canvas) .hover\:bg-slate-100:hover,
-:where(.dark .aurora-canvas) .hover\:bg-slate-100\/80:hover,
-:where(.dark .aurora-canvas) .hover\:bg-white:hover,
-:where(.dark .aurora-canvas) .hover\:bg-white\/60:hover,
-:where(.dark .aurora-canvas) .hover\:bg-white\/70:hover {
-  background-color: rgba(30, 41, 59, 0.85);
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .hover\:bg-slate-50:hover,
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .hover\:bg-slate-100:hover,
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .hover\:bg-slate-100\/80:hover,
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .hover\:bg-white:hover,
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .hover\:bg-white\/60:hover,
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .hover\:bg-white\/70:hover {
+  background-color: rgba(21, 43, 86, 0.72);
 }
 
-:where(.dark .aurora-canvas) .hover\:bg-indigo-50:hover,
-:where(.dark .aurora-canvas) .hover\:bg-indigo-100\/85:hover {
-  background-color: rgba(99, 102, 241, 0.26);
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .hover\:bg-indigo-50:hover,
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .hover\:bg-indigo-100\/85:hover {
+  background-color: rgba(40, 75, 140, 0.32);
 }
 
-:where(.dark .aurora-canvas) .hover\:bg-amber-100\/85:hover {
-  background-color: rgba(245, 158, 11, 0.26);
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .hover\:bg-amber-100\/85:hover {
+  background-color: rgba(197, 150, 57, 0.26);
 }
 
-:where(.dark .aurora-canvas) .hover\:bg-emerald-100\/85:hover {
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .hover\:bg-emerald-100\/85:hover {
   background-color: rgba(16, 185, 129, 0.26);
 }
 
-:where(.dark .aurora-canvas) .hover\:bg-rose-50:hover {
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .hover\:bg-rose-50:hover {
   background-color: rgba(244, 63, 94, 0.22);
 }
 
-:where(.dark .aurora-canvas) .hover\:text-slate-900:hover,
-:where(.dark .aurora-canvas) .hover\:text-slate-700:hover,
-:where(.dark .aurora-canvas) .hover\:text-slate-600:hover {
-  color: #f8fafc;
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .hover\:text-slate-900:hover,
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .hover\:text-slate-700:hover,
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .hover\:text-slate-600:hover {
+  color: #fcfbf8;
 }
 
-:where(.dark .aurora-canvas) .hover\:text-indigo-700:hover,
-:where(.dark .aurora-canvas) .hover\:text-indigo-600:hover {
-  color: #c7d2fe;
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .hover\:text-indigo-700:hover,
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) .hover\:text-indigo-600:hover {
+  color: #d9e2f2;
 }
 
 /* Form controls inside dark app pages (zero-specificity base so error/dark classes win) */
-:where(.dark .aurora-canvas) :where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea) {
-  background-color: rgba(15, 23, 42, 0.88);
-  border-color: rgba(148, 163, 184, 0.26);
-  color: #f1f5f9;
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) :where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea) {
+  background-color: rgba(10, 21, 43, 0.88);
+  border-color: rgba(255, 255, 255, 0.16);
+  color: #f5f2eb;
 }
 
-:where(.dark .aurora-canvas) :where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), textarea)::placeholder {
-  color: #64748b;
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) :where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), textarea)::placeholder {
+  color: #7c8ca8;
 }
 
-:where(.dark .aurora-canvas) :where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea):focus {
-  background-color: rgba(15, 23, 42, 0.98);
-  border-color: rgba(129, 140, 248, 0.65);
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) :where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea):focus {
+  background-color: rgba(10, 21, 43, 0.98);
+  border-color: rgba(223, 184, 100, 0.62);
 }
 
-:where(.dark .aurora-canvas) select option {
-  background-color: #0f172a;
-  color: #f1f5f9;
-}
-
-/* Pure-CSS GPU compositor reveal (zero JS hydration block; default visible) */
-@keyframes reveal-up {
-  from {
-    opacity: 0;
-    transform: translate3d(0, 10px, 0);
-  }
-  to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0);
-  }
+:where(.dark :is(.aurora-canvas, .liquid-canvas)) select option {
+  background-color: #0a152b;
+  color: #f5f2eb;
 }
 
 @keyframes sheen-glide {
@@ -562,80 +777,81 @@
   }
 }
 
-.animate-reveal {
-  animation: reveal-up 280ms cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-
-.animate-reveal-delay-1 {
-  animation: reveal-up 280ms cubic-bezier(0.16, 1, 0.3, 1) 60ms both;
-}
-
-.animate-reveal-delay-2 {
-  animation: reveal-up 280ms cubic-bezier(0.16, 1, 0.3, 1) 120ms both;
-}
-
-.animate-reveal-delay-3 {
-  animation: reveal-up 280ms cubic-bezier(0.16, 1, 0.3, 1) 180ms both;
-}
-
 /* Browser fallback when backdrop-filter is unsupported */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .liquid-glass,
+  .liquid-glass-pill,
+  .liquid-glass-card,
+  .liquid-glass-panel,
+  .liquid-glass-photo,
   .glass-panel,
   .glass-card,
   .glass-sidebar,
   .glass-topbar,
   .glass-modal {
-    background: rgba(255, 255, 255, 0.96);
+    background: rgba(252, 251, 248, 0.96);
   }
 
+  .dark .liquid-glass,
+  .dark .liquid-glass-pill,
+  .dark .liquid-glass-card,
+  .dark .liquid-glass-panel,
+  .dark .liquid-glass-photo,
   .dark .glass-panel,
   .dark .glass-card,
   .dark .glass-sidebar,
   .dark .glass-topbar,
-  .dark .glass-modal,
-  .glass-dark,
-  .glass-dark-strong {
-    background: rgba(15, 23, 42, 0.96);
+  .dark .glass-modal {
+    background: rgba(13, 24, 48, 0.96);
   }
 }
 
 /* Accessibility: Reduced Transparency fallback (solid, high-contrast surfaces) */
 @media (prefers-reduced-transparency: reduce) {
+  .liquid-glass,
+  .liquid-glass-pill,
+  .liquid-glass-card,
+  .liquid-glass-card:hover,
+  .liquid-glass-panel,
+  .liquid-glass-photo,
   .glass-panel,
   .glass-card,
+  .glass-card:hover,
   .glass-sidebar,
   .glass-topbar,
   .glass-modal {
-    background: #ffffff;
+    background: #fcfbf8;
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
-    border-color: #cbd5e1;
+    border-color: #ddd5c4;
   }
 
+  .dark .liquid-glass,
+  .dark .liquid-glass-pill,
+  .dark .liquid-glass-card,
+  .dark .liquid-glass-card:hover,
+  .dark .liquid-glass-panel,
+  .dark .liquid-glass-photo,
   .dark .glass-panel,
   .dark .glass-card,
+  .dark .glass-card:hover,
   .dark .glass-sidebar,
   .dark .glass-topbar,
-  .dark .glass-modal,
-  .glass-dark,
-  .glass-dark-strong {
-    background: #0f172a;
+  .dark .glass-modal {
+    background: #0d1830;
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
-    border-color: #334155;
+    border-color: #284b8c;
   }
 }
 
-/* Accessibility: Tiered Reduced Motion (disable entrance motion & sweeps; default visible) */
+/* Accessibility: Tiered Reduced Motion (disable entrance motion & sweeps) */
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
   }
 
-  .animate-reveal,
-  .animate-reveal-delay-1,
-  .animate-reveal-delay-2,
-  .animate-reveal-delay-3 {
+  .animate-fade-in {
     animation: none !important;
     transform: none !important;
   }
@@ -644,11 +860,15 @@
     display: none;
   }
 
-  .glass-card {
+  .glass-card,
+  .liquid-glass-card {
     transition: opacity 150ms ease, background-color 150ms ease, border-color 150ms ease;
   }
 
-  .glass-card:hover {
+  .glass-card:hover,
+  .liquid-glass-card:hover,
+  .btn-editorial-primary:hover:not(:disabled),
+  .btn-editorial-primary:active:not(:disabled) {
     transform: none;
   }
 
@@ -668,18 +888,18 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(148, 163, 184, 0.55);
+  background: rgba(15, 30, 60, 0.24);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(100, 116, 139, 0.75);
+  background: rgba(15, 30, 60, 0.42);
 }
 
 .dark ::-webkit-scrollbar-thumb {
-  background: rgba(100, 116, 139, 0.45);
+  background: rgba(179, 197, 229, 0.28);
 }
 
 .dark ::-webkit-scrollbar-thumb:hover {
-  background: rgba(148, 163, 184, 0.65);
+  background: rgba(223, 184, 100, 0.48);
 }
