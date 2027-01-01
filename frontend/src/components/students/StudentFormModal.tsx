@@ -301,7 +301,7 @@ export function StudentFormModal({
             type="button"
             disabled={submitting}
             onClick={onClose}
-            className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+            className="btn-modern rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
           >
             Cancel
           </button>
@@ -309,7 +309,7 @@ export function StudentFormModal({
             type="submit"
             form="student-form"
             disabled={submitting}
-            className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-indigo-500 dark:hover:bg-indigo-400"
+            className="btn-modern inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-indigo-500 dark:hover:bg-indigo-400"
           >
             {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
             {isEdit ? "Save Changes" : "Create Student"}
@@ -392,6 +392,10 @@ export function StudentFormModal({
               onChange={(e) =>
                 setField("status", e.target.value as StudentStatus)
               }
+              aria-invalid={Boolean(fieldErrors.status)}
+              aria-describedby={
+                fieldErrors.status ? "status-error" : undefined
+              }
               className={inputClass("status")}
             >
               {STUDENT_STATUSES.map((st) => (
@@ -401,8 +405,13 @@ export function StudentFormModal({
               ))}
             </select>
             {fieldErrors.status && (
-              <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
-                {fieldErrors.status}
+              <p
+                id="status-error"
+                role="alert"
+                className="mt-1 flex items-center gap-1 text-xs font-medium text-rose-600 dark:text-rose-400"
+              >
+                <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                <span>{fieldErrors.status}</span>
               </p>
             )}
           </div>

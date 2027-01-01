@@ -11,6 +11,7 @@ interface PaginationProps {
   first: boolean;
   last: boolean;
   onPageChange: (nextPage: number) => void;
+  bordered?: boolean;
 }
 
 export function Pagination({
@@ -21,6 +22,7 @@ export function Pagination({
   first,
   last,
   onPageChange,
+  bordered = true,
 }: PaginationProps) {
   if (totalElements === 0) return null;
 
@@ -39,11 +41,24 @@ export function Pagination({
   }
 
   return (
-    <div className="flex flex-col items-center justify-between gap-3 border-t border-slate-100 px-5 py-3.5 sm:flex-row">
-      <p className="text-xs text-slate-500">
-        Showing <span className="font-semibold text-slate-700">{start}</span> to{" "}
-        <span className="font-semibold text-slate-700">{end}</span> of{" "}
-        <span className="font-semibold text-slate-700">{totalElements}</span>{" "}
+    <div
+      className={`flex flex-col items-center justify-between gap-3 px-5 py-3.5 sm:flex-row ${
+        bordered ? "border-t border-navy-900/10 dark:border-white/10" : ""
+      }`}
+    >
+      <p className="text-xs text-navy-800/65 dark:text-ivory-200/70">
+        Showing{" "}
+        <span className="font-semibold text-navy-800 dark:text-ivory-50">
+          {start}
+        </span>{" "}
+        to{" "}
+        <span className="font-semibold text-navy-800 dark:text-ivory-50">
+          {end}
+        </span>{" "}
+        of{" "}
+        <span className="font-semibold text-navy-800 dark:text-ivory-50">
+          {totalElements}
+        </span>{" "}
         results
       </p>
       <div className="flex items-center gap-1.5">
@@ -52,7 +67,7 @@ export function Pagination({
           onClick={() => onPageChange(page - 1)}
           disabled={first || page <= 0}
           aria-label="Previous page"
-          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-45"
+          className="btn-modern inline-flex items-center gap-1 rounded-lg border border-navy-900/10 bg-ivory-50/90 px-2.5 py-1.5 text-xs font-medium text-navy-800 transition-colors hover:border-navy-900/20 hover:bg-ivory-100 disabled:cursor-not-allowed disabled:opacity-45 dark:border-white/10 dark:bg-navy-900/75 dark:text-ivory-100 dark:hover:border-white/20 dark:hover:bg-navy-800"
         >
           <ChevronLeft className="h-4 w-4" />
           Prev
@@ -65,10 +80,10 @@ export function Pagination({
               type="button"
               onClick={() => onPageChange(p)}
               aria-current={p === page ? "page" : undefined}
-              className={`min-w-[32px] rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+              className={`btn-modern min-w-[32px] rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors ${
                 p === page
-                  ? "bg-indigo-600 text-white shadow-sm"
-                  : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                  ? "bg-navy-800 text-ivory-50 shadow-sm dark:bg-navy-500 dark:text-ivory-50"
+                  : "border border-navy-900/10 bg-ivory-50/90 text-navy-800 hover:border-navy-900/20 hover:bg-ivory-100 dark:border-white/10 dark:bg-navy-900/75 dark:text-ivory-100 dark:hover:border-white/20 dark:hover:bg-navy-800"
               }`}
             >
               {p + 1}
@@ -76,7 +91,7 @@ export function Pagination({
           ))}
         </div>
 
-        <span className="px-2 text-xs font-medium text-slate-600 sm:hidden">
+        <span className="px-2 text-xs font-medium text-navy-800/75 dark:text-ivory-200 sm:hidden">
           {page + 1} / {Math.max(1, totalPages)}
         </span>
 
@@ -85,7 +100,7 @@ export function Pagination({
           onClick={() => onPageChange(page + 1)}
           disabled={last || page + 1 >= totalPages}
           aria-label="Next page"
-          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-45"
+          className="btn-modern inline-flex items-center gap-1 rounded-lg border border-navy-900/10 bg-ivory-50/90 px-2.5 py-1.5 text-xs font-medium text-navy-800 transition-colors hover:border-navy-900/20 hover:bg-ivory-100 disabled:cursor-not-allowed disabled:opacity-45 dark:border-white/10 dark:bg-navy-900/75 dark:text-ivory-100 dark:hover:border-white/20 dark:hover:bg-navy-800"
         >
           Next
           <ChevronRight className="h-4 w-4" />

@@ -3,7 +3,7 @@ import React from "react";
 export function Skeleton({ className = "" }: { className?: string }) {
   return (
     <div
-      className={`animate-pulse rounded-lg bg-slate-200/80 ${className}`}
+      className={`animate-pulse rounded-lg bg-ivory-300/70 dark:bg-navy-700/60 ${className}`}
       aria-hidden="true"
     />
   );
@@ -17,15 +17,18 @@ export function TableSkeleton({
   cols?: number;
 }) {
   return (
-    <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-card">
-      <div className="border-b border-slate-100 bg-slate-50/70 px-5 py-3.5">
-        <div className="grid gap-4" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
+    <div className="liquid-glass-panel overflow-hidden rounded-2xl border border-navy-900/10 dark:border-white/10">
+      <div className="border-b border-navy-900/10 bg-ivory-100/75 px-5 py-3.5 dark:border-white/10 dark:bg-navy-900/50">
+        <div
+          className="grid gap-4"
+          style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}
+        >
           {Array.from({ length: cols }).map((_, i) => (
             <Skeleton key={i} className="h-3.5 w-20" />
           ))}
         </div>
       </div>
-      <div className="divide-y divide-slate-100">
+      <div className="divide-y divide-navy-900/10 dark:divide-white/10">
         {Array.from({ length: rows }).map((_, r) => (
           <div
             key={r}
@@ -51,7 +54,7 @@ export function CardGridSkeleton({ count = 6 }: { count?: number }) {
       {Array.from({ length: count }).map((_, i) => (
         <div
           key={i}
-          className="rounded-2xl border border-slate-200 bg-white p-5 shadow-card"
+          className="liquid-glass-card rounded-2xl border border-navy-900/10 p-5 dark:border-white/10"
         >
           <div className="flex items-start justify-between">
             <Skeleton className="h-5 w-20" />

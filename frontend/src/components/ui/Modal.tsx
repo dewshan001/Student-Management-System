@@ -16,6 +16,9 @@ interface ModalProps {
   footer?: React.ReactNode;
 }
 
+const FOCUSABLE_SELECTOR =
+  'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
 export function Modal({
   open,
   onClose,
@@ -27,6 +30,7 @@ export function Modal({
 }: ModalProps) {
   const titleId = useId();
   const [mounted, setMounted] = useState(false);
+  const panelRef = useRef<HTMLDivElement | null>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
 
@@ -35,20 +39,67 @@ export function Modal({
   }, []);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || !mounted) return;
+
+    const previouslyFocused =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+
+    const rafId = window.requestAnimationFrame(() => {
+      const panel = panelRef.current;
+      if (!panel || panel.contains(document.activeElement)) return;
+      const autoFocusTarget = panel.querySelector<HTMLElement>("[autofocus]");
+      if (autoFocusTarget) {
+        autoFocusTarget.focus({ preventScroll: true });
+      } else {
+        panel.focus({ preventScroll: true });
+      }
+    });
+
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         onCloseRef.current();
+        return;
+      }
+      if (event.key === "Tab") {
+        const panel = panelRef.current;
+        if (!panel) return;
+        const focusables = Array.from(
+          panel.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)
+        ).filter((el) => el.offsetParent !== null);
+        if (focusables.length === 0) {
+          event.preventDefault();
+          panel.focus({ preventScroll: true });
+          return;
+        }
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        const active = document.activeElement;
+        if (event.shiftKey) {
+          if (active === first || active === panel || !panel.contains(active)) {
+            event.preventDefault();
+            last.focus();
+          }
+        } else if (active === last || !panel.contains(active)) {
+          event.preventDefault();
+          first.focus();
+        }
       }
     };
+
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     window.addEventListener("keydown", handleKeyDown);
     return () => {
+      window.cancelAnimationFrame(rafId);
       document.body.style.overflow = prevOverflow;
       window.removeEventListener("keydown", handleKeyDown);
+      if (previouslyFocused && document.contains(previouslyFocused)) {
+        previouslyFocused.focus({ preventScroll: true });
+      }
     };
-  }, [open]);
+  }, [open, mounted]);
 
   if (!mounted) {
     return null;
@@ -68,27 +119,29 @@ export function Modal({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.16 }}
-            className="fixed inset-0 bg-slate-950/50 backdrop-blur-[2px] dark:bg-slate-950/75"
+            className="fixed inset-0 bg-navy-950/50 backdrop-blur-[2px] dark:bg-navy-950/75"
             onClick={onClose}
             aria-hidden="true"
           />
           <m.div
+            ref={panelRef}
+            tabIndex={-1}
             initial={{ opacity: 0, y: 12, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 8, scale: 0.98 }}
             transition={{ duration: 0.2, ease: EASE_OUT_EXPO }}
-            className={`glass-modal relative z-10 flex max-h-[calc(100dvh-1.5rem)] w-full flex-col overflow-hidden rounded-2xl text-slate-900 dark:text-slate-100 sm:max-h-[calc(100dvh-2.5rem)] sm:rounded-3xl ${maxWidthClass}`}
+            className={`glass-modal relative z-10 flex max-h-[calc(100dvh-1.5rem)] w-full flex-col overflow-hidden rounded-2xl text-navy-800 focus:outline-none dark:text-ivory-100 sm:max-h-[calc(100dvh-2.5rem)] sm:rounded-3xl ${maxWidthClass}`}
           >
-            <div className="flex shrink-0 items-start justify-between gap-4 border-b border-slate-200/80 px-5 py-4 dark:border-slate-700/80 sm:px-6">
+            <div className="flex shrink-0 items-start justify-between gap-4 border-b border-navy-900/10 px-5 py-4 dark:border-white/10 sm:px-6">
               <div className="min-w-0">
                 <h2
                   id={titleId}
-                  className="font-display text-lg font-semibold text-slate-900 dark:text-white"
+                  className="font-serif text-xl font-semibold tracking-tight text-navy-800 dark:text-ivory-50"
                 >
                   {title}
                 </h2>
                 {subtitle && (
-                  <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">
+                  <p className="mt-0.5 text-sm text-navy-800/65 dark:text-ivory-200/70">
                     {subtitle}
                   </p>
                 )}
@@ -97,7 +150,7 @@ export function Modal({
                 type="button"
                 onClick={onClose}
                 aria-label="Close modal"
-                className="btn-modern rounded-xl p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                className="btn-modern rounded-xl p-1.5 text-navy-800/50 hover:bg-navy-900/5 hover:text-navy-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-600 dark:text-ivory-200/60 dark:hover:bg-white/10 dark:hover:text-ivory-50 dark:focus-visible:ring-gold-400"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -106,7 +159,7 @@ export function Modal({
               {children}
             </div>
             {footer && (
-              <div className="flex shrink-0 items-center justify-end gap-3 border-t border-slate-200/80 bg-slate-50/90 px-5 py-3.5 dark:border-slate-700/80 dark:bg-slate-900/90 sm:px-6">
+              <div className="flex shrink-0 items-center justify-end gap-3 border-t border-navy-900/10 bg-ivory-100/85 px-5 py-3.5 dark:border-white/10 dark:bg-navy-900/80 sm:px-6">
                 {footer}
               </div>
             )}

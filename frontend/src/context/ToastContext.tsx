@@ -140,7 +140,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
                 exit={{ opacity: 0, x: 20, scale: 0.96 }}
                 transition={SPRING_SNAPPY}
                 role="status"
-                className={`glass-panel pointer-events-auto flex items-start gap-3 rounded-2xl p-3.5 text-slate-900 dark:text-slate-100 ${style.ring}`}
+                className={`liquid-glass-panel pointer-events-auto flex items-start gap-3 rounded-2xl p-3.5 text-slate-900 dark:text-slate-100 ${style.ring}`}
               >
                 <div className="mt-0.5">{style.icon}</div>
                 <div className="min-w-0 flex-1">
