@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { m } from "motion/react";
 import {
   BookOpen,
   Building2,
@@ -13,7 +14,6 @@ import {
   Plus,
   Search,
   Trash2,
-  UserCheck,
   Users,
 } from "lucide-react";
 import api, { extractApiError } from "@/lib/api";
@@ -30,6 +30,8 @@ import { CourseStatusBadge } from "@/components/ui/Badge";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
+import { PersonAvatar } from "@/components/ui/LiquidGlassDefs";
+import { EASE_OUT_EXPO } from "@/components/ui/MotionPrimitives";
 import { Pagination } from "@/components/ui/Pagination";
 import { CardGridSkeleton, TableSkeleton } from "@/components/ui/Skeleton";
 import { CourseFormModal } from "@/components/courses/CourseFormModal";
@@ -42,6 +44,13 @@ import type {
 } from "@/types/api";
 
 type CourseStatusFilter = "ALL" | CourseStatus;
+
+const COURSE_TOP_ACCENT: Record<CourseStatus, string> = {
+  OPEN: "bg-gradient-to-r from-navy-800 via-navy-600 to-gold-500",
+  CLOSED: "bg-gradient-to-r from-gold-500 via-gold-400 to-amber-500",
+  ARCHIVED:
+    "bg-gradient-to-r from-slate-300 via-slate-400 to-slate-300 dark:from-slate-600 dark:via-slate-500 dark:to-slate-600",
+};
 
 function CoursesContent() {
   const { user, hasRole } = useAuth();
@@ -70,6 +79,7 @@ function CoursesContent() {
   const [deleting, setDeleting] = useState(false);
   const requestIdRef = useRef(0);
   const prevRoleRef = useRef(user?.role);
+  const scopeTabRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   useEffect(() => {
     if (prevRoleRef.current === user?.role) return;
@@ -181,13 +191,13 @@ function CoursesContent() {
 
   const renderStudentCourseAction = (course: CourseDto, compact = false) => {
     const seatsLeft = Math.max(0, course.maxCapacity - course.enrolledCount);
-    const pad = compact ? "px-2.5 py-1" : "px-3 py-1.5";
+    const pad = compact ? "px-2.5 py-1" : "px-3.5 py-1.5";
     const isEnrolling = Boolean(enrollingIds[course.id]);
 
     if (course.enrolledByCurrentUser) {
       return (
         <span
-          className={`inline-flex items-center gap-1.5 rounded-xl bg-emerald-50 ${pad} text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-200`}
+          className={`inline-flex items-center gap-1.5 rounded-xl bg-emerald-50 ${pad} text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:ring-emerald-500/30`}
         >
           <CheckCircle2 className="h-3.5 w-3.5" />
           Enrolled
@@ -201,7 +211,7 @@ function CoursesContent() {
           type="button"
           disabled={isEnrolling}
           onClick={() => handleSelfEnroll(course)}
-          className={`inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 ${pad} text-xs font-semibold text-white shadow-sm transition-colors hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60`}
+          className={`btn-editorial-primary btn-modern glass-sweep inline-flex items-center gap-1.5 rounded-xl ${pad} text-xs font-semibold shadow-sm disabled:cursor-not-allowed disabled:opacity-60`}
         >
           {isEnrolling ? (
             <>
@@ -210,7 +220,7 @@ function CoursesContent() {
             </>
           ) : (
             <>
-              <Plus className="h-3.5 w-3.5" />
+              <Plus className="h-3.5 w-3.5 text-gold-400" />
               Enroll
             </>
           )}
@@ -221,7 +231,7 @@ function CoursesContent() {
     if (course.status === "OPEN" && seatsLeft === 0) {
       return (
         <span
-          className={`inline-flex items-center rounded-xl bg-slate-100 ${pad} text-xs font-semibold text-slate-500 ring-1 ring-inset ring-slate-200`}
+          className={`inline-flex items-center rounded-xl bg-ivory-200/75 ${pad} text-xs font-semibold text-navy-800/60 ring-1 ring-inset ring-navy-900/10 dark:bg-white/10 dark:text-ivory-200/60 dark:ring-white/10`}
         >
           Full
         </span>
@@ -230,7 +240,7 @@ function CoursesContent() {
 
     return (
       <span
-        className={`inline-flex items-center rounded-xl bg-slate-100 ${pad} text-xs font-semibold text-slate-500 ring-1 ring-inset ring-slate-200`}
+        className={`inline-flex items-center rounded-xl bg-ivory-200/75 ${pad} text-xs font-semibold text-navy-800/60 ring-1 ring-inset ring-navy-900/10 dark:bg-white/10 dark:text-ivory-200/60 dark:ring-white/10`}
       >
         {course.status === "ARCHIVED" ? "Archived" : "Closed"}
       </span>
@@ -238,6 +248,39 @@ function CoursesContent() {
   };
 
   const courses = data?.content ?? [];
+
+  const scopeTabs = isInstructor
+    ? [
+        { label: "My Courses", value: true },
+        { label: "All Courses", value: false },
+      ]
+    : [
+        { label: "All Courses", value: false },
+        { label: "My Enrolled Courses", value: true },
+      ];
+
+  const handleScopeTabKeyDown = (
+    e: React.KeyboardEvent<HTMLButtonElement>,
+    currentIndex: number
+  ) => {
+    let nextIndex: number | null = null;
+    if (e.key === "ArrowRight") {
+      nextIndex = (currentIndex + 1) % scopeTabs.length;
+    } else if (e.key === "ArrowLeft") {
+      nextIndex = (currentIndex - 1 + scopeTabs.length) % scopeTabs.length;
+    } else if (e.key === "Home") {
+      nextIndex = 0;
+    } else if (e.key === "End") {
+      nextIndex = scopeTabs.length - 1;
+    }
+    if (nextIndex !== null) {
+      e.preventDefault();
+      const nextTab = scopeTabs[nextIndex];
+      setMineOnly(nextTab.value);
+      setPage(0);
+      scopeTabRefs.current[nextIndex]?.focus();
+    }
+  };
 
   const pageSubtitle = isStudent
     ? "Browse open courses, check available seats, and enroll directly with one click."
@@ -254,9 +297,9 @@ function CoursesContent() {
           <button
             type="button"
             onClick={handleOpenCreate}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-indigo-700 sm:w-auto"
+            className="btn-editorial-primary btn-modern glass-sweep inline-flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold shadow-md sm:w-auto"
           >
-            <Plus className="h-4 w-4" />
+            <Plus className="h-4 w-4 text-gold-400" />
             Add Course
           </button>
         ) : undefined
@@ -266,96 +309,52 @@ function CoursesContent() {
       {(isStudent || isInstructor) && (
         <div className="mb-4 flex items-center gap-2">
           <div
-            className="inline-flex rounded-xl border border-slate-200 bg-white p-1 shadow-sm"
+            className="liquid-glass inline-flex rounded-xl p-1"
             role="tablist"
             aria-label="Course scope filter"
           >
-            {isInstructor ? (
-              <>
+            {scopeTabs.map((tab, idx) => {
+              const isSelected = mineOnly === tab.value;
+              return (
                 <button
+                  key={tab.label}
+                  ref={(el) => {
+                    scopeTabRefs.current[idx] = el;
+                  }}
                   type="button"
                   role="tab"
-                  aria-selected={mineOnly}
+                  aria-selected={isSelected}
+                  tabIndex={isSelected ? 0 : -1}
                   onClick={() => {
-                    setMineOnly(true);
+                    setMineOnly(tab.value);
                     setPage(0);
                   }}
-                  className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors ${
-                    mineOnly
-                      ? "bg-indigo-600 text-white shadow-sm"
-                      : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+                  onKeyDown={(e) => handleScopeTabKeyDown(e, idx)}
+                  className={`btn-modern rounded-lg px-3.5 py-1.5 text-xs font-semibold ${
+                    isSelected
+                      ? "bg-navy-800 text-ivory-50 shadow-sm dark:bg-navy-600 dark:text-white"
+                      : "text-navy-800/75 hover:bg-ivory-50/75 hover:text-navy-900 dark:text-ivory-200/75 dark:hover:bg-white/10 dark:hover:text-ivory-50"
                   }`}
                 >
-                  My Courses
+                  {tab.label}
                 </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={!mineOnly}
-                  onClick={() => {
-                    setMineOnly(false);
-                    setPage(0);
-                  }}
-                  className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors ${
-                    !mineOnly
-                      ? "bg-indigo-600 text-white shadow-sm"
-                      : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
-                  }`}
-                >
-                  All Courses
-                </button>
-              </>
-            ) : (
-              <>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={!mineOnly}
-                  onClick={() => {
-                    setMineOnly(false);
-                    setPage(0);
-                  }}
-                  className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors ${
-                    !mineOnly
-                      ? "bg-indigo-600 text-white shadow-sm"
-                      : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
-                  }`}
-                >
-                  All Courses
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={mineOnly}
-                  onClick={() => {
-                    setMineOnly(true);
-                    setPage(0);
-                  }}
-                  className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors ${
-                    mineOnly
-                      ? "bg-indigo-600 text-white shadow-sm"
-                      : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
-                  }`}
-                >
-                  My Enrolled Courses
-                </button>
-              </>
-            )}
+              );
+            })}
           </div>
         </div>
       )}
 
       {/* Toolbar */}
-      <div className="mb-5 flex flex-col gap-3 glass-panel rounded-2xl p-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="liquid-glass-panel mb-5 flex flex-col gap-3 rounded-2xl p-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="relative flex-1">
-          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-navy-900/40 dark:text-ivory-200/45" />
           <input
             type="search"
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
             placeholder="Search by course code, title, department, or instructor…"
             aria-label="Search courses"
-            className="w-full rounded-xl border border-slate-200 bg-slate-50/60 py-2 pl-10 pr-4 text-sm text-slate-900 placeholder:text-slate-400 transition-colors focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-100"
+            className="w-full rounded-xl border border-navy-900/15 bg-ivory-50/85 py-2 pl-10 pr-4 text-sm text-navy-900 placeholder:text-navy-900/40 transition-colors focus:border-navy-600 focus:bg-ivory-50 focus:outline-none focus:ring-2 focus:ring-navy-600/15 dark:border-white/15 dark:bg-navy-900/75 dark:text-ivory-50 dark:placeholder:text-ivory-200/40 dark:focus:border-gold-400/60 dark:focus:bg-navy-900 dark:focus:ring-gold-400/15"
           />
         </div>
 
@@ -367,7 +366,7 @@ function CoursesContent() {
               setStatusFilter(e.target.value as CourseStatusFilter);
               setPage(0);
             }}
-            className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100"
+            className="rounded-xl border border-navy-900/15 bg-ivory-50/85 px-3 py-2 text-sm font-medium text-navy-800 focus:border-navy-600 focus:outline-none focus:ring-2 focus:ring-navy-600/15 dark:border-white/15 dark:bg-navy-900/80 dark:text-ivory-100 dark:focus:border-gold-400/60 dark:focus:ring-gold-400/15"
           >
             <option value="ALL">All Statuses</option>
             {COURSE_STATUSES.map((st) => (
@@ -378,7 +377,7 @@ function CoursesContent() {
           </select>
 
           <div
-            className="inline-flex rounded-xl border border-slate-200 bg-slate-50 p-1"
+            className="inline-flex rounded-xl border border-navy-900/15 bg-ivory-200/65 p-1 dark:border-white/15 dark:bg-navy-900/75"
             role="group"
             aria-label="View layout"
           >
@@ -386,10 +385,10 @@ function CoursesContent() {
               type="button"
               onClick={() => setViewMode("grid")}
               aria-pressed={viewMode === "grid"}
-              className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+              className={`btn-modern inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold ${
                 viewMode === "grid"
-                  ? "bg-white text-indigo-700 shadow-sm"
-                  : "text-slate-500 hover:text-slate-800"
+                  ? "bg-ivory-50 text-navy-900 shadow-sm dark:bg-navy-600 dark:text-ivory-50"
+                  : "text-navy-800/60 hover:text-navy-900 dark:text-ivory-200/65 dark:hover:text-ivory-50"
               }`}
             >
               <LayoutGrid className="h-3.5 w-3.5" />
@@ -399,10 +398,10 @@ function CoursesContent() {
               type="button"
               onClick={() => setViewMode("table")}
               aria-pressed={viewMode === "table"}
-              className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+              className={`btn-modern inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold ${
                 viewMode === "table"
-                  ? "bg-white text-indigo-700 shadow-sm"
-                  : "text-slate-500 hover:text-slate-800"
+                  ? "bg-ivory-50 text-navy-900 shadow-sm dark:bg-navy-600 dark:text-ivory-50"
+                  : "text-navy-800/60 hover:text-navy-900 dark:text-ivory-200/65 dark:hover:text-ivory-50"
               }`}
             >
               <List className="h-3.5 w-3.5" />
@@ -447,7 +446,7 @@ function CoursesContent() {
                   setStatusFilter("ALL");
                   setPage(0);
                 }}
-                className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                className="btn-modern rounded-xl border border-navy-900/15 bg-ivory-50 px-4 py-2 text-xs font-semibold text-navy-800 hover:bg-ivory-100 dark:border-white/15 dark:bg-navy-800 dark:text-ivory-100 dark:hover:bg-navy-700"
               >
                 Clear Filters
               </button>
@@ -458,7 +457,7 @@ function CoursesContent() {
                   setMineOnly(false);
                   setPage(0);
                 }}
-                className="rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-indigo-700"
+                className="btn-editorial-primary btn-modern glass-sweep rounded-xl px-4 py-2 text-xs font-semibold shadow-sm"
               >
                 View All Courses
               </button>
@@ -466,9 +465,9 @@ function CoursesContent() {
               <button
                 type="button"
                 onClick={handleOpenCreate}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-indigo-700"
+                className="btn-editorial-primary btn-modern glass-sweep inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold shadow-sm"
               >
-                <Plus className="h-4 w-4" />
+                <Plus className="h-4 w-4 text-gold-400" />
                 Create First Course
               </button>
             ) : undefined
@@ -478,7 +477,7 @@ function CoursesContent() {
         <div className="space-y-4">
           {viewMode === "grid" ? (
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-              {courses.map((course) => {
+              {courses.map((course, idx) => {
                 const pct = getCapacityPercent(
                   course.enrolledCount,
                   course.maxCapacity
@@ -491,21 +490,32 @@ function CoursesContent() {
                   isAdmin || (isInstructor && course.taughtByCurrentUser);
 
                 return (
-                  <article
+                  <m.article
                     key={course.id}
-                    className="glass-card flex flex-col justify-between rounded-2xl p-5"
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{
+                      duration: 0.28,
+                      delay: Math.min(idx, 6) * 0.04,
+                      ease: EASE_OUT_EXPO,
+                    }}
+                    className="liquid-glass-card relative flex flex-col justify-between overflow-hidden rounded-2xl p-5"
                   >
-                    <div>
+                    <div
+                      className={`absolute inset-x-0 top-0 h-1 opacity-90 ${COURSE_TOP_ACCENT[course.status]}`}
+                    />
+
+                    <div className="pt-0.5">
                       <div className="flex items-start justify-between gap-2">
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="rounded-lg bg-indigo-50 px-2.5 py-1 font-mono text-xs font-bold text-indigo-700">
+                          <span className="rounded-lg bg-navy-800 px-2.5 py-1 font-mono text-xs font-bold text-ivory-50 dark:bg-navy-600 dark:text-ivory-50">
                             {course.courseCode}
                           </span>
-                          <span className="rounded-lg bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">
+                          <span className="rounded-lg bg-ivory-200/80 px-2 py-0.5 text-[11px] font-semibold text-navy-800 dark:bg-white/10 dark:text-ivory-200">
                             {course.credits} cr
                           </span>
                           {isInstructor && course.taughtByCurrentUser && (
-                            <span className="rounded-lg bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-700 ring-1 ring-inset ring-amber-200">
+                            <span className="rounded-lg bg-gold-50 px-2 py-0.5 text-[11px] font-semibold text-gold-700 ring-1 ring-inset ring-gold-400/40 dark:bg-gold-500/15 dark:text-gold-400 dark:ring-gold-400/30">
                               Teaching
                             </span>
                           )}
@@ -513,45 +523,49 @@ function CoursesContent() {
                         <CourseStatusBadge status={course.status} />
                       </div>
 
-                      <h3 className="mt-3 font-display text-base font-bold text-slate-900">
+                      <h3 className="mt-3 font-serif text-base font-semibold leading-snug text-navy-900 dark:text-ivory-50">
                         {course.title}
                       </h3>
 
-                      <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-slate-500">
+                      <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-navy-800/65 dark:text-ivory-200/65">
                         {course.description ||
                           "No course description provided."}
                       </p>
 
-                      <div className="mt-4 space-y-1.5 text-xs text-slate-600">
+                      <div className="mt-4 space-y-2 text-xs text-navy-800/75 dark:text-ivory-200/75">
                         <div className="flex items-center gap-2">
-                          <Building2 className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                          <Building2 className="h-3.5 w-3.5 shrink-0 text-navy-800/45 dark:text-gold-400/75" />
                           <span className="truncate">{course.department}</span>
                         </div>
                         <div className="flex items-center gap-2">
-                          <UserCheck className="h-3.5 w-3.5 shrink-0 text-slate-400" />
-                          <span className="truncate">
+                          <PersonAvatar
+                            name={course.instructorName}
+                            role="INSTRUCTOR"
+                            size="xs"
+                          />
+                          <span className="truncate font-medium text-navy-900 dark:text-ivory-100">
                             {course.instructorName}
                           </span>
                         </div>
                         <div className="flex items-center gap-2">
-                          <Calendar className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                          <Calendar className="h-3.5 w-3.5 shrink-0 text-navy-800/45 dark:text-gold-400/75" />
                           <span>{course.semester}</span>
                         </div>
                       </div>
                     </div>
 
-                    <div className="mt-5 border-t border-slate-100 pt-4">
+                    <div className="mt-5 border-t border-navy-900/10 pt-4 dark:border-white/10">
                       <div className="mb-1.5 flex items-center justify-between text-xs">
-                        <span className="font-medium text-slate-500">
+                        <span className="font-medium text-navy-800/60 dark:text-ivory-200/60">
                           {isStudent ? "Seats Available" : "Seat Capacity"}
                         </span>
-                        <span className="font-semibold text-slate-800">
+                        <span className="font-semibold text-navy-900 dark:text-ivory-50">
                           {isStudent
                             ? `${seatsLeft} of ${course.maxCapacity} left`
                             : `${course.enrolledCount} / ${course.maxCapacity} (${pct}%)`}
                         </span>
                       </div>
-                      <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
+                      <div className="h-2 w-full overflow-hidden rounded-full bg-navy-900/10 dark:bg-white/10">
                         <div
                           className={`h-full rounded-full transition-all duration-500 ${getCapacityBarColor(
                             pct
@@ -567,13 +581,13 @@ function CoursesContent() {
                           <button
                             type="button"
                             onClick={() => setRosterCourseId(course.id)}
-                            className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50/70 px-3 py-1.5 text-xs font-semibold text-indigo-700 transition-colors hover:bg-indigo-100"
+                            className="btn-modern inline-flex items-center gap-1.5 rounded-xl border border-navy-200 bg-navy-50/80 px-3 py-1.5 text-xs font-semibold text-navy-800 hover:bg-navy-100 dark:border-navy-200/20 dark:bg-navy-500/20 dark:text-navy-100 dark:hover:bg-navy-500/30"
                           >
                             <Users className="h-3.5 w-3.5" />
                             View Roster
                           </button>
                         ) : (
-                          <span className="text-xs font-medium text-slate-400">
+                          <span className="text-xs font-medium text-navy-800/45 dark:text-ivory-200/45">
                             Assigned to another instructor
                           </span>
                         )}
@@ -585,7 +599,7 @@ function CoursesContent() {
                               onClick={() => handleOpenEdit(course)}
                               title="Edit course"
                               aria-label={`Edit ${course.courseCode}`}
-                              className="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-600 transition-colors hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-700"
+                              className="btn-modern rounded-lg border border-navy-900/15 bg-ivory-50/85 p-1.5 text-navy-800/75 hover:border-navy-600/40 hover:bg-navy-50 hover:text-navy-900 dark:border-white/15 dark:bg-navy-800/80 dark:text-ivory-200 dark:hover:border-gold-400/40 dark:hover:bg-navy-700 dark:hover:text-gold-400"
                             >
                               <Pencil className="h-3.5 w-3.5" />
                             </button>
@@ -594,7 +608,7 @@ function CoursesContent() {
                               onClick={() => setDeletingCourse(course)}
                               title="Delete course"
                               aria-label={`Delete ${course.courseCode}`}
-                              className="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-600 transition-colors hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
+                              className="btn-modern rounded-lg border border-navy-900/15 bg-ivory-50/85 p-1.5 text-navy-800/75 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 dark:border-white/15 dark:bg-navy-800/80 dark:text-ivory-200 dark:hover:border-rose-500/40 dark:hover:bg-rose-500/15 dark:hover:text-rose-300"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                             </button>
@@ -602,16 +616,16 @@ function CoursesContent() {
                         )}
                       </div>
                     </div>
-                  </article>
+                  </m.article>
                 );
               })}
             </div>
           ) : (
-            <div className="glass-panel overflow-hidden rounded-2xl">
+            <div className="liquid-glass-panel overflow-hidden rounded-2xl">
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[840px] border-collapse text-left text-sm">
                   <thead>
-                    <tr className="border-b border-slate-100 bg-slate-50/70 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                    <tr className="border-b border-navy-900/10 bg-ivory-100/75 text-[11px] font-semibold uppercase tracking-widest text-navy-900/55 dark:border-white/10 dark:bg-navy-900/55 dark:text-ivory-200/55">
                       <th className="px-5 py-3.5">Course</th>
                       <th className="px-4 py-3.5">Department &amp; Term</th>
                       <th className="px-4 py-3.5">Instructor</th>
@@ -620,7 +634,7 @@ function CoursesContent() {
                       <th className="px-5 py-3.5 text-right">Actions</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody className="divide-y divide-navy-900/10 dark:divide-white/10">
                     {courses.map((course) => {
                       const pct = getCapacityPercent(
                         course.enrolledCount,
@@ -632,44 +646,57 @@ function CoursesContent() {
                       return (
                         <tr
                           key={course.id}
-                          className="transition-colors hover:bg-slate-50/80"
+                          className="transition-colors hover:bg-ivory-50/75 dark:hover:bg-white/5"
                         >
                           <td className="px-5 py-3.5">
                             <div className="flex flex-wrap items-center gap-2">
-                              <span className="rounded-md bg-indigo-50 px-2 py-0.5 font-mono text-xs font-bold text-indigo-700">
+                              <span className="rounded-md bg-navy-800 px-2 py-0.5 font-mono text-xs font-bold text-ivory-50 dark:bg-navy-600 dark:text-ivory-50">
                                 {course.courseCode}
                               </span>
-                              <span className="font-semibold text-slate-900">
+                              <span className="font-semibold text-navy-900 dark:text-ivory-50">
                                 {course.title}
                               </span>
                               {isInstructor && course.taughtByCurrentUser && (
-                                <span className="rounded-md bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700 ring-1 ring-inset ring-amber-200">
+                                <span className="rounded-md bg-gold-50 px-1.5 py-0.5 text-[10px] font-semibold text-gold-700 ring-1 ring-inset ring-gold-400/40 dark:bg-gold-500/15 dark:text-gold-400 dark:ring-gold-400/30">
                                   Teaching
                                 </span>
                               )}
                             </div>
-                            <p className="mt-0.5 text-xs text-slate-500">
+                            <p className="mt-0.5 text-xs text-navy-800/60 dark:text-ivory-200/60">
                               {course.credits} credits
                             </p>
                           </td>
                           <td className="px-4 py-3.5">
-                            <p className="text-slate-800">{course.department}</p>
-                            <p className="text-xs text-slate-500">
+                            <p className="text-navy-900 dark:text-ivory-100">
+                              {course.department}
+                            </p>
+                            <p className="text-xs text-navy-800/60 dark:text-ivory-200/60">
                               {course.semester}
                             </p>
                           </td>
-                          <td className="px-4 py-3.5 text-slate-700">
-                            {course.instructorName}
+                          <td className="px-4 py-3.5">
+                            <div className="flex items-center gap-2 text-navy-800/80 dark:text-ivory-200/85">
+                              <PersonAvatar
+                                name={course.instructorName}
+                                role="INSTRUCTOR"
+                                size="xs"
+                              />
+                              <span className="truncate">
+                                {course.instructorName}
+                              </span>
+                            </div>
                           </td>
                           <td className="px-4 py-3.5">
                             <div className="w-32">
-                              <div className="mb-1 flex justify-between text-xs font-medium text-slate-700">
+                              <div className="mb-1 flex justify-between text-xs font-medium text-navy-900 dark:text-ivory-100">
                                 <span>
                                   {course.enrolledCount}/{course.maxCapacity}
                                 </span>
-                                <span className="text-slate-400">{pct}%</span>
+                                <span className="text-navy-900/50 dark:text-ivory-200/55">
+                                  {pct}%
+                                </span>
                               </div>
-                              <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+                              <div className="h-1.5 w-full overflow-hidden rounded-full bg-navy-900/10 dark:bg-white/10">
                                 <div
                                   className={`h-full rounded-full ${getCapacityBarColor(
                                     pct
@@ -690,13 +717,15 @@ function CoursesContent() {
                                 <button
                                   type="button"
                                   onClick={() => setRosterCourseId(course.id)}
-                                  className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700 hover:bg-indigo-100"
+                                  className="btn-modern inline-flex items-center gap-1 rounded-lg border border-navy-200 bg-navy-50 px-2.5 py-1 text-xs font-semibold text-navy-800 hover:bg-navy-100 dark:border-navy-200/20 dark:bg-navy-500/20 dark:text-navy-100 dark:hover:bg-navy-500/30"
                                 >
                                   <Users className="h-3.5 w-3.5" />
                                   Roster
                                 </button>
                               ) : (
-                                <span className="text-xs text-slate-400">—</span>
+                                <span className="text-xs text-navy-800/45 dark:text-ivory-200/45">
+                                  —
+                                </span>
                               )}
 
                               {isAdmin && (
@@ -705,7 +734,7 @@ function CoursesContent() {
                                     type="button"
                                     onClick={() => handleOpenEdit(course)}
                                     aria-label={`Edit ${course.courseCode}`}
-                                    className="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-600 hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-700"
+                                    className="btn-modern rounded-lg border border-navy-900/15 bg-ivory-50/85 p-1.5 text-navy-800/75 hover:border-navy-600/40 hover:bg-navy-50 hover:text-navy-900 dark:border-white/15 dark:bg-navy-800/80 dark:text-ivory-200 dark:hover:border-gold-400/40 dark:hover:bg-navy-700 dark:hover:text-gold-400"
                                   >
                                     <Pencil className="h-4 w-4" />
                                   </button>
@@ -713,7 +742,7 @@ function CoursesContent() {
                                     type="button"
                                     onClick={() => setDeletingCourse(course)}
                                     aria-label={`Delete ${course.courseCode}`}
-                                    className="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-600 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
+                                    className="btn-modern rounded-lg border border-navy-900/15 bg-ivory-50/85 p-1.5 text-navy-800/75 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 dark:border-white/15 dark:bg-navy-800/80 dark:text-ivory-200 dark:hover:border-rose-500/40 dark:hover:bg-rose-500/15 dark:hover:text-rose-300"
                                   >
                                     <Trash2 className="h-4 w-4" />
                                   </button>
@@ -731,7 +760,7 @@ function CoursesContent() {
           )}
 
           {data && data.totalElements > 0 && (
-            <div className="glass-panel overflow-hidden rounded-2xl">
+            <div className="liquid-glass-panel overflow-hidden rounded-2xl">
               <Pagination
                 page={data.page}
                 size={data.size}
@@ -740,6 +769,7 @@ function CoursesContent() {
                 first={data.first}
                 last={data.last}
                 onPageChange={setPage}
+                bordered={false}
               />
             </div>
           )}
