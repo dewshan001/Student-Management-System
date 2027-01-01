@@ -1,462 +1,585 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useMemo, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
+import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import {
   ArrowRight,
-  BookOpen,
-  CheckCircle2,
-  ClipboardCheck,
+  CalendarDays,
+  Check,
   GraduationCap,
-  ShieldCheck,
-  Users,
+  Menu,
+  UserCog,
+  UserRound,
+  X,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
+import { PersonAvatar } from "@/components/ui/LiquidGlassDefs";
+import { CAMPUS_IMAGES } from "@/lib/avatars";
+import {
+  DEFAULT_REFERENCE_ISO,
+  getAcademicScheduleSnapshot,
+  toLocalIsoDate,
+  type AcademicNotice,
+  type ComputedAcademicEvent,
+} from "@/lib/academicSchedule";
+import type { UserRole } from "@/types/api";
 
-interface FeatureItem {
+type IconType = React.ComponentType<{ className?: string }>;
+
+const CONTAINER = "mx-auto w-full max-w-[1360px] px-5 sm:px-8 lg:px-12";
+
+const FOCUS_RING =
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700 focus-visible:ring-offset-2 focus-visible:ring-offset-[#FAF9F6] dark:focus-visible:ring-blue-400 dark:focus-visible:ring-offset-navy-950";
+
+const NAV_LINKS = [
+  { label: "Portals", href: "#portals" },
+  { label: "Notices", href: "#notices" },
+  { label: "Calendar", href: "#calendar" },
+] as const;
+
+interface PortalRoleDefinition {
+  id: string;
+  role: UserRole;
   title: string;
-  description: string;
-  icon: React.ComponentType<{ className?: string }>;
-}
-
-const CORE_FEATURES: FeatureItem[] = [
-  {
-    title: "Student Directory",
-    description:
-      "Maintain student profiles, academic status, GPA records, and enrollment history.",
-    icon: Users,
-  },
-  {
-    title: "Course Catalog",
-    description:
-      "Browse courses with credits, capacity, and assigned instructors.",
-    icon: BookOpen,
-  },
-  {
-    title: "Course Enrollment & Grades",
-    description:
-      "Students enroll directly in open courses while instructors manage rosters and grades.",
-    icon: ClipboardCheck,
-  },
-  {
-    title: "Role-Based Security",
-    description:
-      "Scoped access for Students, Instructors, and Administrators across every page.",
-    icon: ShieldCheck,
-  },
-];
-
-interface RolePortalItem {
-  role: string;
-  label: string;
+  actionLabel: string;
+  summary: string;
+  capabilities: readonly string[];
   href: string;
-  description: string;
-  highlights: [string, string];
-  icon: React.ComponentType<{ className?: string }>;
+  icon: IconType;
 }
 
-const ROLE_PORTALS: RolePortalItem[] = [
+const PORTAL_ROLES: readonly PortalRoleDefinition[] = [
   {
-    role: "Student",
-    label: "Sign in as Student",
-    href: "/login?demo=student",
-    description:
-      "Browse courses, enroll directly, and track personal GPA, credits, and grades.",
-    highlights: [
-      "Enroll directly in open courses",
-      "View personal GPA, credits, and grades",
+    id: "student",
+    role: "STUDENT",
+    title: "Student",
+    actionLabel: "Student sign in",
+    summary: "Course registration, grades, and personal academic progress.",
+    capabilities: [
+      "Browse open courses and self-enroll with live seat checks",
+      "Track enrolled credits, letter grades, and cumulative GPA",
+      "Review current semester schedule and standing",
     ],
+    href: "/login?demo=student",
     icon: GraduationCap,
   },
   {
-    role: "Instructor",
-    label: "Sign in as Instructor",
+    id: "instructor",
+    role: "INSTRUCTOR",
+    title: "Instructor",
+    actionLabel: "Instructor sign in",
+    summary: "Class rosters, enrolled student details, and grade entry.",
+    capabilities: [
+      "View assigned courses and live seat capacity",
+      "Inspect enrolled student rosters per section",
+      "Record and update course grades directly",
+    ],
     href: "/login?demo=instructor",
-    description:
-      "View enrolled students in assigned courses and manage class grades.",
-    highlights: [
-      "Inspect rosters for assigned courses",
-      "Record and update student grades directly",
-    ],
-    icon: BookOpen,
+    icon: UserRound,
   },
   {
-    role: "Administrator",
-    label: "Sign in as Administrator",
+    id: "admin",
+    role: "ADMIN",
+    title: "Administrator",
+    actionLabel: "Administrator sign in",
+    summary: "Registrar records, course catalog setup, and role access.",
+    capabilities: [
+      "Maintain student profiles, status, and academic history",
+      "Publish courses, set capacity, and assign instructors",
+      "Oversee enrollments and manage user accounts and roles",
+    ],
     href: "/login?demo=admin",
-    description:
-      "Manage all students, courses, enrollments, and user accounts.",
-    highlights: [
-      "Create and update student and course records",
-      "Oversee enrollments and role-based accounts",
+    icon: UserCog,
+  },
+];
+
+const FOOTER_COLUMNS: {
+  title: string;
+  links: { label: string; href: string }[];
+}[] = [
+  {
+    title: "Portals",
+    links: [
+      { label: "Student sign in", href: "/login?demo=student" },
+      { label: "Instructor sign in", href: "/login?demo=instructor" },
+      { label: "Administrator sign in", href: "/login?demo=admin" },
     ],
-    icon: ShieldCheck,
+  },
+  {
+    title: "Academic Info",
+    links: [
+      { label: "Notices & announcements", href: "#notices" },
+      { label: "Academic calendar", href: "#calendar" },
+      { label: "Create account", href: "/register" },
+    ],
+  },
+  {
+    title: "Support",
+    links: [
+      { label: "Portal Help Desk", href: "mailto:help@university.edu" },
+      { label: "Office of the Registrar", href: "mailto:registrar@university.edu" },
+    ],
   },
 ];
 
-const PREVIEW_ENROLLMENTS = [
-  {
-    code: "CS101",
-    title: "Introduction to Computer Science",
-    instructor: "Dr. Nimal Fernando",
-    status: "Enrolled",
-    grade: "A",
-  },
-  {
-    code: "SE301",
-    title: "Enterprise Web Engineering",
-    instructor: "Dr. Nimal Fernando",
-    status: "Enrolled",
-    grade: "A-",
-  },
-];
+function formatRoleLabel(role: UserRole): string {
+  switch (role) {
+    case "ADMIN":
+      return "Administrator";
+    case "INSTRUCTOR":
+      return "Instructor";
+    case "STUDENT":
+      return "Student";
+    default:
+      return role;
+  }
+}
 
-function getInitials(fullName: string): string {
-  return fullName
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() ?? "")
-    .join("");
+function getNoticeCategoryTone(category: AcademicNotice["category"]): string {
+  switch (category) {
+    case "Registration":
+      return "text-emerald-800 dark:text-emerald-300";
+    case "Academic":
+      return "text-amber-800 dark:text-amber-300";
+    case "Administration":
+      return "text-slate-600 dark:text-slate-400";
+  }
+}
+
+function getEventStatusClass(event: ComputedAcademicEvent): string {
+  if (event.status === "past") {
+    return "text-slate-500 dark:text-slate-400";
+  }
+  if (event.isNext || event.status === "today") {
+    return "font-semibold text-amber-800 dark:text-amber-300";
+  }
+  return "text-slate-600 dark:text-slate-300";
 }
 
 export default function HomePage() {
   const { user, loading } = useAuth();
   const isAuthenticated = !loading && Boolean(user);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [referenceIso, setReferenceIso] = useState(DEFAULT_REFERENCE_ISO);
+  const prefersReducedMotion = useReducedMotion();
+
+  useEffect(() => {
+    setReferenceIso(toLocalIsoDate(new Date()));
+  }, []);
+
+  const schedule = useMemo(
+    () => getAcademicScheduleSnapshot(referenceIso),
+    [referenceIso]
+  );
+
+  const statusDotClass =
+    schedule.termStatus.tone === "open"
+      ? "bg-emerald-600 dark:bg-emerald-400"
+      : schedule.termStatus.tone === "upcoming"
+        ? "bg-amber-600 dark:bg-amber-400"
+        : "bg-slate-400 dark:bg-slate-500";
+
+  const statusTextClass =
+    schedule.termStatus.tone === "open"
+      ? "text-emerald-800 dark:text-emerald-300"
+      : schedule.termStatus.tone === "upcoming"
+        ? "text-amber-800 dark:text-amber-300"
+        : "text-slate-600 dark:text-slate-300";
+
+  const currentYear = referenceIso.slice(0, 4);
 
   return (
-    <div className="min-h-screen bg-white text-slate-900 transition-colors dark:bg-slate-950 dark:text-slate-100">
-      {/* Sticky Top Navbar */}
-      <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur-sm dark:border-slate-800 dark:bg-slate-950/95">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-          <Link href="/" className="flex shrink-0 items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 text-white dark:bg-indigo-500">
-              <GraduationCap className="h-4 w-4" />
-            </div>
-            <div className="flex flex-col leading-tight">
-              <span className="font-display text-sm font-bold tracking-tight text-slate-900 dark:text-white">
+    <div className="min-h-screen overflow-x-clip bg-[#FAF9F6] font-sans text-navy-900 transition-colors dark:bg-navy-950 dark:text-slate-100">
+      {/* Skip link for keyboard navigation */}
+      <a
+        href="#main-content"
+        className={`sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-navy-800 focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white ${FOCUS_RING}`}
+      >
+        Skip to main content
+      </a>
+
+      {/* Institutional utility bar */}
+      <div className="w-full bg-navy-800 text-slate-200 dark:bg-[#050A16]">
+        <div
+          className={`${CONTAINER} flex h-9 items-center justify-between gap-4 text-xs`}
+        >
+          <span className="min-w-0 truncate font-medium">
+            <span className="hidden sm:inline">Academic Year </span>
+            {schedule.academicYear} · {schedule.termName}
+          </span>
+          <div className="flex shrink-0 items-center gap-4">
+            <a
+              href="mailto:help@university.edu"
+              className={`rounded-sm transition-colors hover:text-white ${FOCUS_RING}`}
+            >
+              Help
+            </a>
+            <a
+              href="mailto:registrar@university.edu"
+              className={`rounded-sm transition-colors hover:text-white ${FOCUS_RING}`}
+            >
+              Contact Registrar
+            </a>
+          </div>
+        </div>
+      </div>
+
+      {/* Sticky navigation header */}
+      <header className="sticky top-0 z-40 w-full border-b border-slate-200/90 bg-[#FAF9F6]/95 backdrop-blur-md transition-colors dark:border-white/10 dark:bg-navy-950/95">
+        <div
+          className={`${CONTAINER} flex h-16 items-center justify-between gap-4`}
+        >
+          <Link
+            href="/"
+            className={`flex min-w-0 shrink items-center gap-3 rounded-lg py-1 ${FOCUS_RING}`}
+          >
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-navy-800 text-white dark:bg-blue-600">
+              <GraduationCap className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <span className="flex min-w-0 flex-col leading-tight">
+              <span className="truncate font-serif text-base font-semibold tracking-tight text-navy-900 dark:text-white">
                 Student Management System
               </span>
-              <span className="hidden text-[11px] font-medium text-slate-500 dark:text-slate-400 sm:block">
-                Academic Portal
+              <span className="hidden text-xs text-slate-600 dark:text-slate-400 sm:block">
+                University Academic Portal
               </span>
-            </div>
+            </span>
           </Link>
 
           <nav
             aria-label="Primary navigation"
-            className="hidden items-center gap-6 text-sm font-medium text-slate-600 dark:text-slate-300 md:flex"
+            className="hidden items-center gap-1 md:flex"
           >
-            <a
-              href="#features"
-              className="transition-colors hover:text-slate-900 dark:hover:text-white"
-            >
-              Features
-            </a>
-            <a
-              href="#roles"
-              className="transition-colors hover:text-slate-900 dark:hover:text-white"
-            >
-              Roles
-            </a>
-            <a
-              href="#quick-access"
-              className="transition-colors hover:text-slate-900 dark:hover:text-white"
-            >
-              Quick Access
-            </a>
+            {NAV_LINKS.map((link) => (
+              <a
+                key={link.href}
+                href={link.href}
+                className={`rounded-lg px-3 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-200/60 hover:text-navy-900 dark:text-slate-300 dark:hover:bg-white/10 dark:hover:text-white ${FOCUS_RING}`}
+              >
+                {link.label}
+              </a>
+            ))}
           </nav>
 
-          <div className="flex shrink-0 items-center gap-2.5">
-            <ThemeToggle />
+          <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
+            <ThemeToggle variant="surface" />
 
             {isAuthenticated && user ? (
               <>
                 <div
-                  title={user.fullName}
-                  className="hidden items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 dark:border-slate-800 dark:bg-slate-900 sm:flex"
+                  title={`${user.fullName} (${formatRoleLabel(user.role)})`}
+                  className="hidden items-center sm:flex"
                 >
-                  <span className="flex h-6 w-6 items-center justify-center rounded-md bg-indigo-600 text-[11px] font-semibold text-white dark:bg-indigo-500">
-                    {getInitials(user.fullName)}
-                  </span>
-                  <span className="max-w-[110px] truncate text-xs font-medium text-slate-700 dark:text-slate-200">
-                    {user.fullName.split(" ")[0]}
-                  </span>
+                  <PersonAvatar
+                    name={user.fullName}
+                    email={user.email}
+                    role={user.role}
+                    size="xs"
+                  />
                 </div>
                 <Link
                   href="/dashboard"
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-2 text-sm font-semibold text-white transition-colors hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-400"
+                  className={`inline-flex items-center gap-1.5 rounded-lg bg-blue-700 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-blue-800 dark:bg-blue-600 dark:hover:bg-blue-500 sm:px-4 sm:text-sm ${FOCUS_RING}`}
                 >
                   <span>Open Dashboard</span>
-                  <ArrowRight className="h-4 w-4" />
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </Link>
               </>
             ) : (
               <>
                 <Link
                   href="/login"
-                  className="rounded-lg px-3 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-900 dark:hover:text-white"
+                  className={`hidden rounded-lg px-3.5 py-2 text-sm font-semibold text-navy-800 transition-colors hover:bg-slate-200/60 dark:text-slate-100 dark:hover:bg-white/10 sm:inline-flex ${FOCUS_RING}`}
                 >
                   Sign In
                 </Link>
                 <Link
                   href="/register"
-                  className="inline-flex items-center rounded-lg bg-indigo-600 px-3.5 py-2 text-sm font-semibold text-white transition-colors hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-400"
+                  className={`hidden items-center rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-blue-800 dark:bg-blue-600 dark:hover:bg-blue-500 sm:inline-flex ${FOCUS_RING}`}
                 >
                   Create Account
                 </Link>
               </>
             )}
+
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen((prev) => !prev)}
+              aria-label={mobileMenuOpen ? "Close menu" : "Open menu"}
+              aria-expanded={mobileMenuOpen}
+              aria-controls="mobile-nav-drawer"
+              className={`inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-300 bg-white text-navy-900 transition-colors hover:bg-slate-100 dark:border-white/15 dark:bg-navy-900 dark:text-white dark:hover:bg-white/10 md:hidden ${FOCUS_RING}`}
+            >
+              {mobileMenuOpen ? (
+                <X className="h-4 w-4" aria-hidden="true" />
+              ) : (
+                <Menu className="h-4 w-4" aria-hidden="true" />
+              )}
+            </button>
           </div>
         </div>
+
+        <AnimatePresence>
+          {mobileMenuOpen && (
+            <m.div
+              id="mobile-nav-drawer"
+              initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: -4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
+              transition={{ duration: prefersReducedMotion ? 0 : 0.14, ease: "easeOut" }}
+              className="border-t border-slate-200 bg-[#FAF9F6] px-5 py-4 dark:border-white/10 dark:bg-navy-950 md:hidden"
+            >
+              <nav
+                aria-label="Mobile navigation"
+                className="flex flex-col gap-1"
+              >
+                {NAV_LINKS.map((link) => (
+                  <a
+                    key={link.href}
+                    href={link.href}
+                    onClick={() => setMobileMenuOpen(false)}
+                    className={`rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-200/60 hover:text-navy-900 dark:text-slate-200 dark:hover:bg-white/10 dark:hover:text-white ${FOCUS_RING}`}
+                  >
+                    {link.label}
+                  </a>
+                ))}
+
+                {isAuthenticated ? (
+                  <div className="mt-3 grid grid-cols-2 gap-2 border-t border-slate-200 pt-3 dark:border-white/10">
+                    <Link
+                      href="/dashboard"
+                      onClick={() => setMobileMenuOpen(false)}
+                      className={`rounded-lg bg-blue-700 px-3 py-2 text-center text-sm font-semibold text-white hover:bg-blue-800 dark:bg-blue-600 dark:hover:bg-blue-500 ${FOCUS_RING}`}
+                    >
+                      Dashboard
+                    </Link>
+                    <Link
+                      href="/courses"
+                      onClick={() => setMobileMenuOpen(false)}
+                      className={`rounded-lg border border-slate-300 px-3 py-2 text-center text-sm font-semibold text-navy-900 hover:bg-slate-100 dark:border-white/15 dark:text-white dark:hover:bg-white/10 ${FOCUS_RING}`}
+                    >
+                      Courses
+                    </Link>
+                  </div>
+                ) : (
+                  <div className="mt-3 grid grid-cols-2 gap-2 border-t border-slate-200 pt-3 dark:border-white/10">
+                    <Link
+                      href="/login"
+                      onClick={() => setMobileMenuOpen(false)}
+                      className={`rounded-lg border border-slate-300 px-3 py-2 text-center text-sm font-semibold text-navy-900 hover:bg-slate-100 dark:border-white/15 dark:text-white dark:hover:bg-white/10 ${FOCUS_RING}`}
+                    >
+                      Sign In
+                    </Link>
+                    <Link
+                      href="/register"
+                      onClick={() => setMobileMenuOpen(false)}
+                      className={`rounded-lg bg-blue-700 px-3 py-2 text-center text-sm font-semibold text-white hover:bg-blue-800 dark:bg-blue-600 dark:hover:bg-blue-500 ${FOCUS_RING}`}
+                    >
+                      Create Account
+                    </Link>
+                  </div>
+                )}
+              </nav>
+            </m.div>
+          )}
+        </AnimatePresence>
       </header>
 
-      <main>
-        {/* 2-Column Hero Section */}
-        <section className="mx-auto max-w-6xl px-4 py-14 sm:px-6 sm:py-20 lg:px-8">
-          <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-12">
-            {/* Hero Copy */}
-            <div className="lg:col-span-6">
-              <span className="inline-flex items-center rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1 text-xs font-medium text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/10 dark:text-indigo-300">
-                Academic Records &amp; Enrollment Portal
-              </span>
-
-              <h1 className="mt-5 font-display text-3xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-5xl sm:leading-[1.1]">
-                Manage students, courses, and enrollments in one place.
+      <main id="main-content">
+        {/* Primary Hero & Portal Entry */}
+        <section
+          id="portals"
+          className={`${CONTAINER} scroll-mt-24 pt-8 pb-12 sm:pt-10 lg:pt-12 lg:pb-16`}
+        >
+          {/* Top split: Headline + quiet term status on left, clean unobstructed campus photo on right */}
+          <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12 lg:gap-12">
+            <div className="lg:col-span-7">
+              <h1 className="font-serif text-3xl font-semibold leading-[1.15] tracking-tight text-navy-900 dark:text-white sm:text-4xl lg:text-[2.65rem]">
+                Manage courses, rosters, and academic records.
               </h1>
-
-              <p className="mt-5 text-base leading-relaxed text-slate-600 dark:text-slate-300">
-                A unified academic portal where students enroll directly in
-                courses, instructors manage assigned class rosters and grades,
-                and administrators oversee campus records.
+              <p className="mt-3.5 max-w-2xl text-base leading-relaxed text-slate-700 dark:text-slate-300">
+                Select your campus portal below to register for classes, manage
+                faculty rosters, or maintain institutional records for{" "}
+                {schedule.termName}.
               </p>
 
-              <div className="mt-7 flex flex-wrap items-center gap-3">
-                <Link
-                  href={isAuthenticated ? "/dashboard" : "/login"}
-                  className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-400"
-                >
-                  <span>
-                    {isAuthenticated ? "Go to Dashboard" : "Sign In to Portal"}
-                  </span>
-                  <ArrowRight className="h-4 w-4" />
-                </Link>
-                <Link
-                  href="/register"
-                  className="inline-flex items-center rounded-lg border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
-                >
-                  Create Account
-                </Link>
-              </div>
-
-              <ul className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-2 text-xs font-medium text-slate-600 dark:text-slate-400">
-                <li className="inline-flex items-center gap-1.5">
-                  <CheckCircle2 className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
-                  <span>Role-based access</span>
-                </li>
-                <li className="inline-flex items-center gap-1.5">
-                  <CheckCircle2 className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
-                  <span>Direct course enrollment</span>
-                </li>
-                <li className="inline-flex items-center gap-1.5">
-                  <CheckCircle2 className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
-                  <span>Real-time grades</span>
-                </li>
-              </ul>
-            </div>
-
-            {/* Academic Portal Preview Card */}
-            <div className="lg:col-span-6">
-              <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-                <div className="flex items-center justify-between gap-3 border-b border-slate-200 pb-4 dark:border-slate-800">
-                  <div>
-                    <h2 className="font-display text-sm font-semibold text-slate-900 dark:text-white">
-                      Academic Overview
-                    </h2>
-                    <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                      Campus courses, roles, and active enrollments
-                    </p>
-                  </div>
-                  <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-xs font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                    Fall 2026
+              {/* Secondary semester status & live next deadline from single data source */}
+              <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2.5 border-t border-slate-200 pt-4 text-sm dark:border-white/10">
+                <div className="inline-flex items-center gap-2 font-medium">
+                  <span
+                    aria-hidden="true"
+                    className={`h-2 w-2 rounded-full ${statusDotClass}`}
+                  />
+                  <span className={statusTextClass}>
+                    {schedule.termName}: {schedule.termStatus.label}
                   </span>
                 </div>
 
-                {/* Stat Tiles */}
-                <div className="mt-4 grid grid-cols-3 gap-3">
-                  <div className="rounded-lg border border-slate-200 bg-slate-50/80 p-3 dark:border-slate-800 dark:bg-slate-950/60">
-                    <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                      Courses
-                    </p>
-                    <p className="mt-1 font-display text-base font-semibold text-slate-900 dark:text-white">
-                      6 Active
-                    </p>
-                  </div>
-                  <div className="rounded-lg border border-slate-200 bg-slate-50/80 p-3 dark:border-slate-800 dark:bg-slate-950/60">
-                    <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                      Portals
-                    </p>
-                    <p className="mt-1 font-display text-base font-semibold text-slate-900 dark:text-white">
-                      3 Roles
-                    </p>
-                  </div>
-                  <div className="rounded-lg border border-slate-200 bg-slate-50/80 p-3 dark:border-slate-800 dark:bg-slate-950/60">
-                    <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                      Enrollments
-                    </p>
-                    <p className="mt-1 font-display text-base font-semibold text-emerald-700 dark:text-emerald-400">
-                      Live
-                    </p>
-                  </div>
-                </div>
-
-                {/* Mini Enrollment List */}
-                <div className="mt-5">
-                  <div className="flex items-center justify-between text-xs font-medium text-slate-500 dark:text-slate-400">
-                    <span>Confirmed Enrollments</span>
-                    <span>Status &amp; Grade</span>
-                  </div>
-
-                  <div className="mt-2.5 divide-y divide-slate-200 rounded-lg border border-slate-200 dark:divide-slate-800 dark:border-slate-800">
-                    {PREVIEW_ENROLLMENTS.map((enrollment) => (
-                      <div
-                        key={enrollment.code}
-                        className="flex items-center justify-between gap-3 px-3.5 py-3"
-                      >
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-2">
-                            <span className="rounded bg-indigo-50 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300">
-                              {enrollment.code}
-                            </span>
-                            <p className="truncate text-sm font-medium text-slate-900 dark:text-white">
-                              {enrollment.title}
-                            </p>
-                          </div>
-                          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                            {enrollment.instructor}
-                          </p>
-                        </div>
-
-                        <div className="flex shrink-0 items-center gap-2">
-                          <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
-                            {enrollment.status}
-                          </span>
-                          <span className="inline-flex h-7 w-8 items-center justify-center rounded-md border border-slate-200 bg-slate-50 font-mono text-xs font-semibold text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
-                            {enrollment.grade}
-                          </span>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
+                {schedule.nextEvent && (
+                  <>
+                    <span
+                      aria-hidden="true"
+                      className="hidden h-4 w-px bg-slate-300 dark:bg-white/15 sm:inline-block"
+                    />
+                    <a
+                      href="#calendar"
+                      className={`inline-flex flex-wrap items-center gap-1.5 text-slate-700 transition-colors hover:text-blue-700 dark:text-slate-300 dark:hover:text-blue-400 ${FOCUS_RING}`}
+                    >
+                      <CalendarDays
+                        className="h-4 w-4 shrink-0 text-slate-500 dark:text-slate-400"
+                        aria-hidden="true"
+                      />
+                      <span>
+                        Next: <strong className="font-semibold text-navy-900 dark:text-white">{schedule.nextEvent.title}</strong>{" "}
+                        <span className="tabular-nums">
+                          ({schedule.nextEvent.shortDate} · {schedule.nextEvent.relativeLabel})
+                        </span>
+                      </span>
+                    </a>
+                  </>
+                )}
               </div>
-            </div>
-          </div>
-        </section>
 
-        {/* Core System Modules */}
-        <section
-          id="features"
-          className="scroll-mt-16 border-t border-slate-200 bg-slate-50/70 py-16 dark:border-slate-800 dark:bg-slate-900/35"
-        >
-          <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-            <div className="max-w-2xl">
-              <p className="text-xs font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
-                Core Features
-              </p>
-              <h2 className="mt-2 font-display text-2xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-3xl">
-                Everything needed for academic management
-              </h2>
-            </div>
-
-            <div className="mt-10 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
-              {CORE_FEATURES.map((feature) => {
-                const Icon = feature.icon;
-                return (
-                  <div
-                    key={feature.title}
-                    className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900"
-                  >
-                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600 dark:bg-indigo-500/10 dark:text-indigo-400">
-                      <Icon className="h-5 w-5" />
+              {/* Authenticated returning user shortcut */}
+              {isAuthenticated && user && (
+                <div className="mt-6 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white px-4 py-3.5 dark:border-white/15 dark:bg-navy-900/70">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <PersonAvatar
+                      name={user.fullName}
+                      email={user.email}
+                      role={user.role}
+                      size="sm"
+                    />
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold text-navy-900 dark:text-white">
+                        Signed in as {user.fullName}
+                      </p>
+                      <p className="truncate text-xs text-slate-600 dark:text-slate-400">
+                        {formatRoleLabel(user.role)} · {user.email}
+                      </p>
                     </div>
-                    <h3 className="mt-4 font-display text-base font-semibold text-slate-900 dark:text-white">
-                      {feature.title}
-                    </h3>
-                    <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-                      {feature.description}
-                    </p>
                   </div>
-                );
-              })}
+                  <div className="flex shrink-0 items-center gap-2.5">
+                    <Link
+                      href="/courses"
+                      className={`rounded-lg border border-slate-300 px-3.5 py-2 text-xs font-semibold text-navy-800 transition-colors hover:bg-slate-100 dark:border-white/15 dark:text-slate-100 dark:hover:bg-white/10 sm:text-sm ${FOCUS_RING}`}
+                    >
+                      Browse Courses
+                    </Link>
+                    <Link
+                      href="/dashboard"
+                      className={`inline-flex items-center gap-1.5 rounded-lg bg-blue-700 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-blue-800 dark:bg-blue-600 dark:hover:bg-blue-500 sm:text-sm ${FOCUS_RING}`}
+                    >
+                      <span>Open Dashboard</span>
+                      <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                    </Link>
+                  </div>
+                </div>
+              )}
             </div>
+
+            {/* Clean, unobstructed campus photography — no scrim or overlaid text */}
+            <figure className="lg:col-span-5">
+              <div className="relative aspect-[16/10] w-full overflow-hidden rounded-xl border border-slate-200 bg-slate-100 dark:border-white/10 dark:bg-navy-900">
+                <Image
+                  src={CAMPUS_IMAGES.hero}
+                  alt="Students collaborating inside the sunlit university library atrium"
+                  fill
+                  priority
+                  sizes="(min-width: 1024px) 40vw, 100vw"
+                  className="object-cover"
+                />
+              </div>
+              <figcaption className="mt-2 text-xs text-slate-600 dark:text-slate-400">
+                Main Campus Library Atrium · {schedule.termName}
+              </figcaption>
+            </figure>
           </div>
-        </section>
 
-        {/* Role-Based Portals */}
-        <section
-          id="roles"
-          className="scroll-mt-16 border-t border-slate-200 py-16 dark:border-slate-800"
-        >
-          <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-            <div className="max-w-2xl">
-              <p className="text-xs font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
-                Role Portals
-              </p>
-              <h2 className="mt-2 font-display text-2xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-3xl">
-                Dedicated views for every campus role
+          {/* Portal Sign-In Directory (primary focus, role capabilities merged in) */}
+          <div className="mt-10 border-t border-slate-300/90 pt-8 dark:border-white/15">
+            <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between">
+              <h2 className="font-serif text-2xl font-semibold tracking-tight text-navy-900 dark:text-white sm:text-[1.75rem]">
+                Choose your portal
               </h2>
-              <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-                Select a portal below to sign in directly with role-scoped
-                access.
-              </p>
+              {!isAuthenticated && (
+                <p className="text-sm text-slate-600 dark:text-slate-400">
+                  New student or faculty member?{" "}
+                  <Link
+                    href="/register"
+                    className={`font-semibold text-blue-700 underline-offset-4 hover:underline dark:text-blue-400 ${FOCUS_RING}`}
+                  >
+                    Create an account
+                  </Link>
+                </p>
+              )}
             </div>
 
-            <div
-              id="quick-access"
-              className="mt-10 grid scroll-mt-24 grid-cols-1 gap-6 md:grid-cols-3"
-            >
-              {ROLE_PORTALS.map((portal) => {
+            <div className="mt-6 grid grid-cols-1 divide-y divide-slate-200 rounded-xl border border-slate-200 bg-white dark:divide-white/10 dark:border-white/15 dark:bg-[#0D172B] md:grid-cols-3 md:divide-x md:divide-y-0">
+              {PORTAL_ROLES.map((portal) => {
                 const Icon = portal.icon;
+                const isCurrentRole =
+                  isAuthenticated && user?.role === portal.role;
+                const targetHref = isCurrentRole ? "/dashboard" : portal.href;
+                const ctaText = isCurrentRole
+                  ? "Open your dashboard"
+                  : portal.actionLabel;
+
                 return (
                   <div
-                    key={portal.role}
-                    className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900"
+                    key={portal.id}
+                    className="flex flex-col justify-between p-5 lg:p-7"
                   >
                     <div>
-                      <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-indigo-200 bg-indigo-50 text-indigo-600 dark:border-indigo-500/30 dark:bg-indigo-500/10 dark:text-indigo-400">
-                        <Icon className="h-5 w-5" />
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-3">
+                          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-navy-50 text-navy-800 dark:bg-white/10 dark:text-slate-100">
+                            <Icon className="h-5 w-5" aria-hidden="true" />
+                          </span>
+                          <h3 className="font-serif text-xl font-semibold text-navy-900 dark:text-white">
+                            {portal.title}
+                          </h3>
+                        </div>
+                        {isCurrentRole && (
+                          <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300">
+                            Active
+                          </span>
+                        )}
                       </div>
 
-                      <h3 className="mt-4 font-display text-lg font-semibold text-slate-900 dark:text-white">
-                        {portal.role}
-                      </h3>
-
-                      <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-                        {portal.description}
+                      <p className="mt-3 text-sm leading-relaxed text-slate-700 dark:text-slate-300">
+                        {portal.summary}
                       </p>
 
-                      <ul className="mt-4 space-y-2">
-                        {portal.highlights.map((item) => (
+                      <ul className="mt-4 space-y-2 border-t border-slate-100 pt-4 dark:border-white/10">
+                        {portal.capabilities.map((capability) => (
                           <li
-                            key={item}
-                            className="flex items-start gap-2 text-xs text-slate-600 dark:text-slate-300"
+                            key={capability}
+                            className="flex items-start gap-2 text-sm text-slate-600 dark:text-slate-300"
                           >
-                            <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-indigo-600 dark:text-indigo-400" />
-                            <span>{item}</span>
+                            <Check
+                              className="mt-0.5 h-4 w-4 shrink-0 text-navy-600 dark:text-slate-400"
+                              aria-hidden="true"
+                            />
+                            <span>{capability}</span>
                           </li>
                         ))}
                       </ul>
                     </div>
 
-                    <div className="mt-6 border-t border-slate-200 pt-4 dark:border-slate-800">
+                    <div className="mt-6 pt-2">
                       <Link
-                        href={portal.href}
-                        className="inline-flex items-center gap-1.5 text-sm font-semibold text-indigo-600 transition-colors hover:text-indigo-700 dark:text-indigo-400 dark:hover:text-indigo-300"
+                        href={targetHref}
+                        className={`group inline-flex w-full items-center justify-between rounded-lg bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-blue-800 dark:bg-blue-600 dark:hover:bg-blue-500 ${FOCUS_RING}`}
                       >
-                        <span>{portal.label}</span>
-                        <ArrowRight className="h-4 w-4" />
+                        <span>{ctaText}</span>
+                        <ArrowRight
+                          className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5 motion-reduce:transform-none motion-reduce:transition-none"
+                          aria-hidden="true"
+                        />
                       </Link>
                     </div>
                   </div>
@@ -465,39 +588,184 @@ export default function HomePage() {
             </div>
           </div>
         </section>
+
+        {/* Side-by-Side Notices & Academic Calendar */}
+        <section className="border-t border-slate-200 bg-white/70 py-12 dark:border-white/10 dark:bg-navy-900/35 lg:py-16">
+          <div
+            className={`${CONTAINER} grid grid-cols-1 gap-12 lg:grid-cols-12 lg:gap-0`}
+          >
+            {/* Notices column (7 cols) */}
+            <div
+              id="notices"
+              className="scroll-mt-24 lg:col-span-7 lg:pr-12"
+            >
+              <div className="flex items-baseline justify-between gap-4 border-b border-slate-200 pb-4 dark:border-white/10">
+                <h2 className="font-serif text-2xl font-semibold tracking-tight text-navy-900 dark:text-white sm:text-[1.75rem]">
+                  Notices &amp; Announcements
+                </h2>
+                <span className="shrink-0 text-xs font-medium text-slate-600 dark:text-slate-400">
+                  {schedule.termName}
+                </span>
+              </div>
+
+              <ul className="divide-y divide-slate-200 dark:divide-white/10">
+                {schedule.notices.map((notice) => (
+                  <li key={notice.id} className="py-5 first:pt-5 last:pb-0">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+                      <time
+                        dateTime={notice.isoDate}
+                        className="font-semibold tabular-nums text-navy-800 dark:text-slate-200"
+                      >
+                        {notice.formattedDate}
+                      </time>
+                      <span
+                        aria-hidden="true"
+                        className="text-slate-300 dark:text-white/20"
+                      >
+                        ·
+                      </span>
+                      <span
+                        className={`font-semibold ${getNoticeCategoryTone(notice.category)}`}
+                      >
+                        {notice.category}
+                      </span>
+                    </div>
+                    <h3 className="mt-1.5 text-base font-semibold text-navy-900 dark:text-white">
+                      {notice.title}
+                    </h3>
+                    <p className="mt-1 text-sm leading-relaxed text-slate-700 dark:text-slate-300">
+                      {notice.summary}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            {/* Academic Calendar column (5 cols) */}
+            <div
+              id="calendar"
+              className="scroll-mt-24 border-t border-slate-200 pt-10 dark:border-white/10 lg:col-span-5 lg:border-l lg:border-t-0 lg:pl-12 lg:pt-0"
+            >
+              <div className="flex items-baseline justify-between gap-4 border-b border-slate-200 pb-4 dark:border-white/10">
+                <h2 className="font-serif text-2xl font-semibold tracking-tight text-navy-900 dark:text-white sm:text-[1.75rem]">
+                  Academic Calendar
+                </h2>
+                <span className="shrink-0 text-xs font-medium tabular-nums text-slate-600 dark:text-slate-400">
+                  {schedule.academicYear}
+                </span>
+              </div>
+
+              <ol className="divide-y divide-slate-200 dark:divide-white/10">
+                {schedule.events.map((event) => {
+                  const isPast = event.status === "past";
+                  const isHighlighted = event.isNext || event.status === "today";
+
+                  return (
+                    <li
+                      key={event.id}
+                      className="flex items-start gap-4 py-4 first:pt-5 last:pb-0"
+                    >
+                      <div className="w-16 shrink-0 pt-0.5">
+                        <time
+                          dateTime={event.isoDate}
+                          className={`block text-sm font-semibold tabular-nums ${
+                            isPast
+                              ? "text-slate-500 dark:text-slate-400"
+                              : isHighlighted
+                                ? "text-blue-700 dark:text-blue-400"
+                                : "text-navy-900 dark:text-white"
+                          }`}
+                        >
+                          {event.shortDate}
+                        </time>
+                      </div>
+
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
+                          <h3
+                            className={`text-sm font-semibold ${
+                              isPast
+                                ? "text-slate-600 dark:text-slate-400"
+                                : "text-navy-900 dark:text-white"
+                            }`}
+                          >
+                            {event.title}
+                          </h3>
+                          <span
+                            className={`text-xs tabular-nums ${getEventStatusClass(event)}`}
+                          >
+                            {event.isNext
+                              ? `Next · ${event.relativeLabel}`
+                              : event.relativeLabel}
+                          </span>
+                        </div>
+                        <p className="mt-0.5 text-sm leading-snug text-slate-600 dark:text-slate-400">
+                          {event.note}
+                        </p>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ol>
+            </div>
+          </div>
+        </section>
       </main>
 
-      {/* Simple Footer */}
-      <footer className="border-t border-slate-200 bg-slate-50 py-6 dark:border-slate-800 dark:bg-slate-900/40">
-        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-4 text-xs text-slate-600 dark:text-slate-400 sm:flex-row sm:px-6 lg:px-8">
-          <div className="flex items-center gap-2">
-            <div className="flex h-6 w-6 items-center justify-center rounded-md bg-indigo-600 text-white dark:bg-indigo-500">
-              <GraduationCap className="h-3.5 w-3.5" />
+      {/* Clean institutional footer */}
+      <footer className="border-t border-slate-200 bg-[#FAF9F6] dark:border-white/10 dark:bg-navy-950">
+        <div className={`${CONTAINER} py-10`}>
+          <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 md:grid-cols-4">
+            <div className="sm:col-span-2 md:col-span-1">
+              <div className="flex items-center gap-2.5">
+                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-navy-800 text-white dark:bg-blue-600">
+                  <GraduationCap className="h-4 w-4" aria-hidden="true" />
+                </span>
+                <span className="font-serif text-sm font-semibold text-navy-900 dark:text-white">
+                  Student Management System
+                </span>
+              </div>
+              <p className="mt-3 max-w-xs text-sm leading-relaxed text-slate-600 dark:text-slate-400">
+                University portal for course enrollment, class rosters, grades,
+                and student records.
+              </p>
             </div>
-            <span className="font-display font-semibold text-slate-900 dark:text-white">
-              Student Management System
-            </span>
+
+            {FOOTER_COLUMNS.map((column) => (
+              <div key={column.title}>
+                <h3 className="text-sm font-semibold text-navy-900 dark:text-white">
+                  {column.title}
+                </h3>
+                <ul className="mt-3 space-y-2">
+                  {column.links.map((link) => (
+                    <li key={link.label}>
+                      {link.href.startsWith("/") ? (
+                        <Link
+                          href={link.href}
+                          className={`rounded-sm text-sm text-slate-700 transition-colors hover:text-blue-700 dark:text-slate-300 dark:hover:text-blue-400 ${FOCUS_RING}`}
+                        >
+                          {link.label}
+                        </Link>
+                      ) : (
+                        <a
+                          href={link.href}
+                          className={`rounded-sm text-sm text-slate-700 transition-colors hover:text-blue-700 dark:text-slate-300 dark:hover:text-blue-400 ${FOCUS_RING}`}
+                        >
+                          {link.label}
+                        </a>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
           </div>
 
-          <div className="flex items-center gap-5">
-            <Link
-              href="/login"
-              className="transition-colors hover:text-slate-900 dark:hover:text-white"
-            >
-              Sign In
-            </Link>
-            <Link
-              href="/register"
-              className="transition-colors hover:text-slate-900 dark:hover:text-white"
-            >
-              Register
-            </Link>
-            <Link
-              href="/dashboard"
-              className="transition-colors hover:text-slate-900 dark:hover:text-white"
-            >
-              Dashboard
-            </Link>
+          <div className="mt-8 flex flex-col gap-2 border-t border-slate-200 pt-5 text-xs text-slate-600 dark:border-white/10 dark:text-slate-400 sm:flex-row sm:items-center sm:justify-between">
+            <p>© {currentYear} Student Management System. All rights reserved.</p>
+            <p>
+              Academic Year {schedule.academicYear} · {schedule.termName}
+            </p>
           </div>
         </div>
       </footer>
